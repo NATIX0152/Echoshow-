@@ -2,10 +2,10 @@
   "name": "discord-bot-securite",
   "version": "1.0.0",
   "description": "Bot Discord de protection : anti-raid, anti-nuke, anti-link",
-  "main": "src/index.js",
+  "main": "index.js",
   "type": "commonjs",
   "scripts": {
-    "start": "node src/index.js"
+    "start": "node index.js"
   },
   "engines": {
     "node": ">=18"

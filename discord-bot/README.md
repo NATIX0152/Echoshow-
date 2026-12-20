@@ -116,3 +116,9 @@ Les messages et le temps en vocal sont comptés à partir du moment où le bot e
    cp .env.example .env   # puis mets ton token dedans
    npm start
    ```
+
+## Hébergeur (bot-hosting, Pterodactyl…)
+- Le serveur doit être de type **Node.js** (pas Java, pas Python). Version 18 ou plus (22 conseillé).
+- Envoie le **contenu** du dossier `discord-bot` à la racine du serveur : `package.json` et `index.js` doivent être directement dans `/home/container`. N'envoie pas `node_modules` (l'hébergeur fait `npm install`).
+- Fichier de démarrage : `index.js`.
+- N'oublie pas le fichier `.env` (fichier caché) avec le token.
