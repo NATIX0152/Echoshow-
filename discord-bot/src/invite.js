@@ -30,4 +30,8 @@ async function sendRejoinLink(guild, user, kickReason, unbanned = false) {
   return user.send({ embeds: [embed] }).then(() => true).catch(() => false);
 }
 
-module.exports = { sendRejoinLink };
+// Expulsions faites par le bot qui ont déjà envoyé le lien (évite un doublon
+// quand l'entrée du journal d'audit arrive)
+const kickedWithLink = new Set();
+
+module.exports = { sendRejoinLink, kickedWithLink };

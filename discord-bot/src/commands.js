@@ -6,15 +6,14 @@ const {
 } = require('discord.js');
 const store = require('./store');
 const antiraid = require('./modules/antiraid');
-const { sendRejoinLink } = require('./invite');
+const { sendRejoinLink, kickedWithLink } = require('./invite');
+const warns = require('./warns');
 const giveaway = require('./giveaway');
 const { log } = require('./logger');
 const antinuke = require('./modules/antinuke');
 const antilink = require('./modules/antilink');
 const { AuditLogEvent } = require('discord.js');
 
-// Expulsions faites par /kick (le lien est déjà parti, inutile de le renvoyer)
-const kickedWithLink = new Set();
 
 const PROTECTIONS = {
   antiraid: { label: 'Anti-raid', desc: 'expulse les arrivées massives (5 en 10 s → mode raid 5 min)' },
@@ -168,6 +167,7 @@ const definitions = [
     .setDMPermission(false)
     .addUserOption((o) => o.setName('membre').setDescription('Membre').setRequired(true))
     .addStringOption((o) => o.setName('raison').setDescription('Raison')),
+  ...warns.definitions,
   giveaway.definition,
   new SlashCommandBuilder()
     .setName('logs')
@@ -723,6 +723,7 @@ async function handle(interaction) {
   if (interaction.commandName === 'say') return handleSay(interaction);
   if (interaction.commandName === 'clear') return handleClear(interaction);
   if (interaction.commandName === 'mute') return handleMute(interaction);
+  if (warns.handles(interaction.commandName)) return warns.handle(interaction);
   if (interaction.commandName === 'unmute') return handleUnmute(interaction);
   if (interaction.commandName === 'unban') return handleUnban(interaction);
   if (interaction.commandName === 'whitelist') return handleWhitelist(interaction);

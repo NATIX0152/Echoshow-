@@ -6,7 +6,7 @@ const antinuke = require('./modules/antinuke');
 const antilink = require('./modules/antilink');
 const perms = require('./perms');
 const giveaway = require('./giveaway');
-const { sendRejoinLink } = require('./invite');
+const { sendRejoinLink, kickedWithLink } = require('./invite');
 const { log } = require('./logger');
 
 if (!process.env.DISCORD_TOKEN) {
@@ -50,7 +50,7 @@ client.on(Events.GuildAuditLogEntryCreate, async (entry, guild) => {
   // sinon les raiders reviendraient aussitôt.)
   if (entry.action === AuditLogEvent.MemberKick && entry.executorId !== client.user.id) {
     const key = `${guild.id}:${entry.targetId}`;
-    if (commands.kickedWithLink.delete(key)) return; // déjà envoyé par /kick
+    if (kickedWithLink.delete(key)) return; // déjà envoyé par /kick
     const user = await client.users.fetch(entry.targetId).catch(() => null);
     if (!user || user.bot) return;
     const sent = await sendRejoinLink(guild, user, entry.reason).catch(() => false);
