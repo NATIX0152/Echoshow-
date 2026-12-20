@@ -104,7 +104,7 @@ Les montants acceptent `tout`, `moitié`, `1k`, `2,5k`…
 | `/u [membre]` | Profil : messages envoyés et temps passé en vocal sur le serveur (avec classement), date d'arrivée, rôle le plus haut |
 | `/classement [messages\|vocal]` | Top 10 des membres les plus actifs |
 | `/stats` | Membres (humains/bots), en ligne, hors ligne, en vocal, boosts et niveau |
-| `/giveaway lancer prix duree [gagnants] [salon] [role_requis] [bonus1 chances1] [bonus2 chances2] [bonus3 chances3]` | Lance un giveaway avec bouton « Participer ». `chances` = multiplicateur : VIP avec `chances1:10` a 10× plus de chances qu'un membre normal. Si quelqu'un a plusieurs rôles bonus, c'est le meilleur qui compte. Durée : `30m`, `2h`, `1j`, `1h30m`… |
+| `/giveaway lancer prix duree [image] [gagnants] [salon] [gagnant_garanti]` | Lance un giveaway ouvert à tout le monde (bouton « Participer »). Seuls le prix et la durée sont obligatoires. `image` s'affiche dans le message. `gagnant_garanti` : les participants qui ont ce rôle gagnent à coup sûr (non affiché publiquement). Durée : `30m`, `2h`, `1j`, `1h30m`… |
 | `/giveaway terminer message_id` · `/giveaway reroll message_id` · `/giveaway liste` | Gestion |
 
 Les messages et le temps en vocal sont comptés à partir du moment où le bot est sur le serveur (le salon AFK ne compte pas). Les giveaways et l'état des protections sont sauvegardés dans `data/` et reprennent après un redémarrage.

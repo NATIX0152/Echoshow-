@@ -14,7 +14,6 @@ const {
 
 const FILE = path.join(require('./paths').DATA_DIR, 'giveaways.json');
 const BUTTON_ID = 'giveaway:join';
-const MAX_BONUS = 3;
 
 let giveaways = {}; // messageId -> giveaway
 try {
@@ -63,16 +62,10 @@ const definition = (() => {
         o.setName('salon').setDescription('Salon (défaut : celui-ci)')
           .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement),
       )
-      .addRoleOption((o) => o.setName('role_requis').setDescription('Rôle obligatoire pour participer'));
-    for (let i = 1; i <= MAX_BONUS; i++) {
-      s.addRoleOption((o) => o.setName(`bonus${i}`).setDescription(`Rôle bonus n°${i}`));
-      s.addNumberOption((o) =>
-        o.setName(`chances${i}`)
-          .setDescription(`Multiplicateur du rôle bonus n°${i} (ex. 10 = 10x plus de chances)`)
-          .setMinValue(1.1)
-          .setMaxValue(1000),
+      .addAttachmentOption((o) => o.setName('image').setDescription('Image du giveaway (facultatif)'))
+      .addRoleOption((o) =>
+        o.setName('gagnant_garanti').setDescription('Les participants qui ont ce rôle gagnent à coup sûr (facultatif)'),
       );
-    }
     return s;
   });
   b.addSubcommand((s) =>
@@ -89,7 +82,7 @@ const definition = (() => {
 })();
 
 function bonusText(g) {
-  if (!g.bonus.length) return '';
+  if (!g.bonus?.length) return '';
   return '\n\n**Chances bonus**\n' + g.bonus.map((b) => `<@&${b.roleId}> : **x${b.mult}**`).join('\n');
 }
 
@@ -104,11 +97,15 @@ function buildEmbed(g, ended = false, winners = []) {
   ];
   if (g.requiredRoleId) lines.push(`Rôle requis : <@&${g.requiredRoleId}>`);
   if (ended) lines.push('', winners.length ? `🏆 ${winners.map((id) => `<@${id}>`).join(', ')}` : 'Aucun participant valable.');
-  return new EmbedBuilder()
+  const embed = new EmbedBuilder()
     .setTitle(ended ? '🎉 Giveaway terminé' : '🎉 Giveaway')
     .setDescription(lines.join('\n') + bonusText(g))
     .setColor(ended ? 0x747f8d : 0xeb459e)
+    .setFooter({ text: ended ? 'Terminé' : 'Clique sur 🎉 pour participer' })
     .setTimestamp(g.endsAt);
+  // L'image est envoyée en pièce jointe du message (les liens Discord expirent)
+  if (g.imageName) embed.setImage(`attachment://${g.imageName}`);
+  return embed;
 }
 
 function buildRow(g, ended = false) {
@@ -125,7 +122,7 @@ function buildRow(g, ended = false) {
 // Poids d'un membre = meilleur multiplicateur parmi ses rôles bonus (1 sinon)
 function weightOf(member, g) {
   let w = 1;
-  for (const b of g.bonus) if (member.roles.cache.has(b.roleId)) w = Math.max(w, b.mult);
+  for (const b of g.bonus ?? []) if (member.roles.cache.has(b.roleId)) w = Math.max(w, b.mult);
   return w;
 }
 
@@ -136,8 +133,15 @@ async function draw(guild, g, count, exclude = []) {
   let pool = [...members.values()]
     .filter((m) => !exclude.includes(m.id))
     .filter((m) => !g.requiredRoleId || m.roles.cache.has(g.requiredRoleId))
-    .map((m) => ({ id: m.id, w: weightOf(m, g) }));
+    .map((m) => ({ id: m.id, w: weightOf(m, g), sure: !!g.guaranteedRoleId && m.roles.cache.has(g.guaranteedRoleId) }));
   const winners = [];
+  // Participants avec le rôle « gagnant garanti » : tirés en premier (au hasard entre eux)
+  const sure = pool.filter((p) => p.sure).sort(() => Math.random() - 0.5);
+  for (const p of sure) {
+    if (winners.length >= count) break;
+    winners.push(p.id);
+    pool = pool.filter((x) => x.id !== p.id);
+  }
   while (winners.length < count && pool.length) {
     const total = pool.reduce((s, p) => s + p.w, 0);
     let r = Math.random() * total;
@@ -199,15 +203,15 @@ async function handleCommand(interaction) {
     if (duration < 10_000) {
       return interaction.reply({ content: 'Durée invalide. Exemples : `30m`, `2h`, `1j`, `1h30m` (min. 10 s).', ephemeral: true });
     }
-    const bonus = [];
-    for (let i = 1; i <= MAX_BONUS; i++) {
-      const role = interaction.options.getRole(`bonus${i}`);
-      const mult = interaction.options.getNumber(`chances${i}`);
-      if (role && !mult) {
-        return interaction.reply({ content: `Indique \`chances${i}\` pour le rôle ${role}.`, ephemeral: true });
-      }
-      if (role) bonus.push({ roleId: role.id, mult });
+    const attachment = interaction.options.getAttachment('image');
+    if (attachment && !attachment.contentType?.startsWith('image/')) {
+      return interaction.reply({ content: 'Le fichier doit être une image (PNG, JPG, GIF, WEBP).', ephemeral: true });
     }
+    if (attachment && attachment.size > 8 * 1024 * 1024) {
+      return interaction.reply({ content: 'Image trop lourde (8 Mo max).', ephemeral: true });
+    }
+    const guaranteed = interaction.options.getRole('gagnant_garanti');
+    await interaction.deferReply({ ephemeral: true });
     const channel = interaction.options.getChannel('salon') ?? interaction.channel;
     const g = {
       guildId: interaction.guildId,
@@ -215,18 +219,29 @@ async function handleCommand(interaction) {
       hostId: interaction.user.id,
       prize: interaction.options.getString('prix', true),
       winnersCount: interaction.options.getInteger('gagnants') ?? 1,
-      requiredRoleId: interaction.options.getRole('role_requis')?.id ?? null,
-      bonus,
+      requiredRoleId: null,
+      guaranteedRoleId: guaranteed?.id ?? null,
+      bonus: [],
+      imageName: null,
       endsAt: Date.now() + duration,
       entrants: [],
       ended: false,
     };
-    const message = await channel.send({ embeds: [buildEmbed(g)], components: [buildRow(g)] }).catch(() => null);
-    if (!message) return interaction.reply({ content: `Je ne peux pas écrire dans ${channel}.`, ephemeral: true });
+    const files = [];
+    if (attachment) {
+      const ext = (attachment.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '') || 'png';
+      g.imageName = `giveaway.${ext}`;
+      files.push({ attachment: attachment.url, name: g.imageName });
+    }
+    const message = await channel.send({ embeds: [buildEmbed(g)], components: [buildRow(g)], files }).catch(() => null);
+    if (!message) return interaction.editReply(`❌ Je ne peux pas écrire (ou envoyer d'image) dans ${channel}.`);
     giveaways[message.id] = g;
     save();
     schedule(interaction.client, message.id);
-    return interaction.reply({ content: `Giveaway lancé dans ${channel} ! (ID : \`${message.id}\`)`, ephemeral: true });
+    return interaction.editReply(
+      `✅ Giveaway lancé dans ${channel} ! (ID : \`${message.id}\`)` +
+        (guaranteed ? `\n-# 🔒 Visible par toi seul : les participants avec ${guaranteed} gagneront à coup sûr.` : ''),
+    );
   }
 
   if (sub === 'terminer' || sub === 'reroll') {
@@ -269,10 +284,10 @@ async function handleButton(interaction) {
   if (i === -1) {
     g.entrants.push(interaction.user.id);
     const w = weightOf(interaction.member, g);
-    text = `✅ Tu participes !${w > 1 ? ` Tes rôles te donnent **x${w}** chances.` : ''}`;
+    text = `✅ Tu participes ! Bonne chance 🍀${w > 1 ? ` Tes rôles te donnent **x${w}** chances.` : ''}`;
   } else {
     g.entrants.splice(i, 1);
-    text = '❌ Tu ne participes plus.';
+    text = '👋 Tu ne participes plus.';
   }
   save();
   await interaction.update({ embeds: [buildEmbed(g)], components: [buildRow(g)] });
