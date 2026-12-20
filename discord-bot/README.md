@@ -18,6 +18,7 @@
 | `/kick membre [raison]` | Expulse et envoie **avant** un lien d'invitation en MP |
 | `/ban membre [raison] [supprimer_messages]` | Bannit (marche aussi avec un ID de quelqu'un absent du serveur) et prévient la personne en MP avant |
 | `/unban utilisateur [raison] [envoyer_lien]` | Débannit (liste des bannis proposée en tapant) et tente d'envoyer un lien de retour |
+| `/mute membre [duree] [raison]` / `/unmute membre` | Rend muet avec l'exclusion temporaire de Discord (ne peut plus écrire, parler en vocal ni réagir). Durée par défaut 10 min, max 28 jours. La personne est prévenue en MP. |
 | `/lock [salon]` / `/unlock [salon]` | Verrouille / déverrouille un salon pour @everyone |
 | `/roleall role [cible]` | Donne un rôle à tout le monde, aux humains seulement ou aux bots seulement |
 | `/say message [salon]` | Fait parler le bot (`\n` pour un retour à la ligne). Réservé à « Gérer les messages ». Ne ping @everyone/les rôles que si la personne en a le droit, respecte l'anti-link, et l'auteur est noté dans les logs. |

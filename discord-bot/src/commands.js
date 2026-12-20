@@ -151,6 +151,23 @@ const definitions = [
           { name: 'fichiers / images', value: 'fichiers' },
         ),
     ),
+  new SlashCommandBuilder()
+    .setName('mute')
+    .setDescription('Rendre un membre muet (exclusion temporaire Discord)')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
+    .setDMPermission(false)
+    .addUserOption((o) => o.setName('membre').setDescription('Membre à rendre muet').setRequired(true))
+    .addStringOption((o) =>
+      o.setName('duree').setDescription('Durée : 10m, 1h, 2j, 1h30m… (défaut 10m, max 28j)'),
+    )
+    .addStringOption((o) => o.setName('raison').setDescription('Raison')),
+  new SlashCommandBuilder()
+    .setName('unmute')
+    .setDescription('Rendre la parole à un membre')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
+    .setDMPermission(false)
+    .addUserOption((o) => o.setName('membre').setDescription('Membre').setRequired(true))
+    .addStringOption((o) => o.setName('raison').setDescription('Raison')),
   giveaway.definition,
   new SlashCommandBuilder()
     .setName('logs')
@@ -351,6 +368,85 @@ async function handleClear(interaction) {
       description: `${interaction.user} a supprimé ${deleted} message(s) dans ${channel}${filters ? ` (${filters})` : ''}.`,
     });
   }
+}
+
+const MAX_MUTE = 28 * 24 * 3600_000;
+
+function formatDuration(ms) {
+  const parts = [];
+  for (const [unit, size] of [['j', 86400e3], ['h', 3600e3], ['min', 60e3], ['s', 1e3]]) {
+    const n = Math.floor(ms / size);
+    if (n) parts.push(`${n} ${unit}`);
+    ms -= n * size;
+  }
+  return parts.join(' ') || '0 s';
+}
+
+async function getModeratable(interaction, user) {
+  const member = await interaction.guild.members.fetch(user.id).catch(() => null);
+  if (!member) return { error: 'Ce membre n\'est pas sur le serveur.' };
+  if (member.id === interaction.guild.ownerId) return { error: 'Impossible de toucher au propriétaire.' };
+  if (member.permissions.has(PermissionFlagsBits.Administrator)) {
+    return { error: 'Discord ne permet pas de rendre muet un administrateur.' };
+  }
+  if (!member.moderatable) return { error: 'Je ne peux pas modérer ce membre (son rôle est au-dessus du mien).' };
+  if (
+    interaction.user.id !== interaction.guild.ownerId &&
+    member.roles.highest.position >= interaction.member.roles.highest.position
+  ) {
+    return { error: 'Tu ne peux pas modérer quelqu\'un de rang égal ou supérieur.' };
+  }
+  return { member };
+}
+
+async function handleMute(interaction) {
+  const user = interaction.options.getUser('membre', true);
+  const reason = interaction.options.getString('raison') ?? undefined;
+  const durationText = interaction.options.getString('duree') ?? '10m';
+  const duration = giveaway.parseDuration(durationText);
+  if (duration < 1000 || duration > MAX_MUTE) {
+    return interaction.reply({ content: 'Durée invalide. Exemples : `10m`, `1h`, `2j`, `1h30m` (max 28j).', ephemeral: true });
+  }
+  const { member, error } = await getModeratable(interaction, user);
+  if (error) return interaction.reply({ content: error, ephemeral: true });
+
+  try {
+    await member.timeout(duration, `${reason ?? 'Sans raison'} — par ${interaction.user.tag}`);
+  } catch {
+    return interaction.reply({ content: 'Impossible de rendre ce membre muet.', ephemeral: true });
+  }
+  const until = Math.floor((Date.now() + duration) / 1000);
+  user
+    .send(`🔇 Tu as été rendu muet sur **${interaction.guild.name}** pendant ${formatDuration(duration)} (fin <t:${until}:R>).\nRaison : ${reason ?? 'aucune'}`)
+    .catch(() => {});
+  log(interaction.guild, {
+    level: 'warn',
+    title: 'Membre rendu muet',
+    description: `${user} (${user.tag}) par ${interaction.user} pendant ${formatDuration(duration)}\nRaison : ${reason ?? 'aucune'}`,
+  });
+  await interaction.reply(`🔇 ${user} est muet pendant **${formatDuration(duration)}** (fin <t:${until}:R>).`);
+}
+
+async function handleUnmute(interaction) {
+  const user = interaction.options.getUser('membre', true);
+  const reason = interaction.options.getString('raison') ?? undefined;
+  const { member, error } = await getModeratable(interaction, user);
+  if (error) return interaction.reply({ content: error, ephemeral: true });
+  if (!member.isCommunicationDisabled()) {
+    return interaction.reply({ content: `${user} n'est pas muet.`, ephemeral: true });
+  }
+  try {
+    await member.timeout(null, `${reason ?? 'Sans raison'} — par ${interaction.user.tag}`);
+  } catch {
+    return interaction.reply({ content: 'Impossible de rendre la parole à ce membre.', ephemeral: true });
+  }
+  user.send(`🔊 Tu peux de nouveau parler sur **${interaction.guild.name}**.`).catch(() => {});
+  log(interaction.guild, {
+    level: 'ok',
+    title: 'Membre plus muet',
+    description: `${user} (${user.tag}) par ${interaction.user}\nRaison : ${reason ?? 'aucune'}`,
+  });
+  await interaction.reply(`🔊 ${user} peut de nouveau parler.`);
 }
 
 async function handleLogs(interaction) {
@@ -626,6 +722,8 @@ async function handle(interaction) {
   if (interaction.commandName === 'ban') return handleBan(interaction);
   if (interaction.commandName === 'say') return handleSay(interaction);
   if (interaction.commandName === 'clear') return handleClear(interaction);
+  if (interaction.commandName === 'mute') return handleMute(interaction);
+  if (interaction.commandName === 'unmute') return handleUnmute(interaction);
   if (interaction.commandName === 'unban') return handleUnban(interaction);
   if (interaction.commandName === 'whitelist') return handleWhitelist(interaction);
 }
