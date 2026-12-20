@@ -141,6 +141,7 @@ async function punish(guild, executorId, entries) {
   for (const e of entries) counts[ACTION_NAMES[e.action]] = (counts[ACTION_NAMES[e.action]] || 0) + 1;
   log(guild, {
     level: 'danger',
+    category: ['securite', 'sanctions'],
     title: 'Tentative de nuke bloquée',
     description: `${member} (${member.user.tag}, \`${member.id}\`) : **${sanction}**.`,
     fields: [
@@ -176,6 +177,7 @@ async function handle(entry, guild, executorId) {
   if ((flagged.get(key) || 0) > now) {
     log(guild, {
       level: 'warn',
+      category: 'securite',
       title: 'Action annulée (membre sous surveillance anti-nuke)',
       description: `<@${executorId}> : ${ACTION_NAMES[entry.action]}`,
     });

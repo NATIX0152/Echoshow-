@@ -177,6 +177,8 @@ async function handleWarn(interaction) {
 
   log(guild, {
     level: 'warn',
+    category: 'sanctions',
+    user,
     title: `Avertissement n°${count}`,
     description: `${user} (${user.tag}) par ${interaction.user}\nRaison : ${reason}${sanctionText}`,
   });
@@ -216,7 +218,7 @@ async function handleUnwarn(interaction) {
     setList(interaction.guildId, user.id, list);
     text = `🧽 Avertissement n°${number} de ${user} retiré (« ${removed.reason} »). Il lui en reste ${list.length}.`;
   }
-  log(interaction.guild, { level: 'ok', title: 'Avertissement retiré', description: `${text}\nPar ${interaction.user}` });
+  log(interaction.guild, { category: 'sanctions', level: 'ok', title: 'Avertissement retiré', description: `${text}\nPar ${interaction.user}` });
   await interaction.reply({ content: text, ephemeral: true });
 }
 

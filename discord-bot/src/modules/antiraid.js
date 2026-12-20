@@ -42,6 +42,7 @@ async function startLockdown(guild) {
   });
   log(guild, {
     level: 'danger',
+    category: 'securite',
     title: 'Raid détecté : mode raid activé',
     description:
       `${JOIN_LIMIT} arrivées ou plus en ${JOIN_WINDOW_MS / 1000} s.\n` +
@@ -61,6 +62,7 @@ async function endLockdown(guild) {
   }
   log(guild, {
     level: 'ok',
+    category: 'securite',
     title: 'Fin du mode raid',
     description: `${state?.kicked ?? 0} compte(s) expulsé(s). Niveau de vérification remis comme avant.`,
   });

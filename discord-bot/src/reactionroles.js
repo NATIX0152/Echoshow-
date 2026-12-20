@@ -252,7 +252,7 @@ async function onReaction(reaction, user, added) {
   // Re-vérifie au moment du clic (le rôle a pu recevoir des permissions entre-temps)
   if (role.permissions.bitfield & DANGEROUS) {
     await reaction.users.remove(user.id).catch(() => {});
-    log(guild, { level: 'danger', title: 'Rôle par réaction bloqué', description: `${role} a des permissions dangereuses : il n'est pas donné.` });
+    log(guild, { category: 'securite', level: 'danger', title: 'Rôle par réaction bloqué', description: `${role} a des permissions dangereuses : il n'est pas donné.` });
     return;
   }
   await member.roles.add(role, 'Rôle par réaction').catch(() => {});

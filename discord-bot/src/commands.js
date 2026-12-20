@@ -16,16 +16,20 @@ const levels = require('./levels');
 const economy = require('./economy');
 const ui = require('./ui');
 const giveaway = require('./giveaway');
-const { log } = require('./logger');
+const logger = require('./logger');
+const { log } = logger;
+const { findInsult } = require('./modules/antiinsult');
+const LOG_CHOICES = Object.entries(logger.TYPES).map(([value, t]) => ({ name: `${t.emoji} ${t.label}`, value }));
 const antinuke = require('./modules/antinuke');
 const antilink = require('./modules/antilink');
 const { AuditLogEvent } = require('discord.js');
 
 
 const PROTECTIONS = {
-  antiraid: { label: 'Anti-raid', desc: 'expulse les arrivées massives (5 en 10 s → mode raid 5 min)' },
-  antinuke: { label: 'Anti-nuke', desc: 'retire les rôles de qui détruit le serveur (3 actions en 10 s)' },
+  antiraid: { label: 'Anti-raid', desc: 'expulse les arrivées massives (4 en 10 s → mode raid 5 min)' },
+  antinuke: { label: 'Anti-nuke', desc: 'neutralise qui détruit le serveur et annule ses actions (3 en 15 s)' },
   antilink: { label: 'Anti-link', desc: 'supprime les liens des membres sans « Gérer les messages »' },
+  antiinsulte: { label: 'Anti-insulte', desc: 'supprime les insultes (même déguisées) · 3 en 5 min = mute 10 min' },
 };
 
 const fmt = (on) => (on ? '🟢 Activé' : '🔴 Désactivé');
@@ -185,18 +189,41 @@ const definitions = [
   giveaway.definition,
   new SlashCommandBuilder()
     .setName('logs')
-    .setDescription('Choisir le salon où le bot signale raids, nukes, liens et sanctions')
+    .setDescription('Salons de logs : général, giveaways, chat, sanctions')
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+    .setDMPermission(false)
+    .addSubcommand((s) => s.setName('creer').setDescription('Créer automatiquement une catégorie privée avec les 4 salons de logs'))
+    .addSubcommand((s) =>
+      s.setName('definir').setDescription('Choisir le salon d\'un type de logs')
+        .addStringOption((o) => o.setName('type').setDescription('Type de logs').setRequired(true).addChoices(...LOG_CHOICES))
+        .addChannelOption((o) =>
+          o.setName('salon').setDescription('Salon').setRequired(true).addChannelTypes(ChannelType.GuildText),
+        ),
+    )
+    .addSubcommand((s) =>
+      s.setName('desactiver').setDescription('Arrêter un type de logs')
+        .addStringOption((o) => o.setName('type').setDescription('Type de logs').setRequired(true)
+          .addChoices(...LOG_CHOICES, { name: 'tous', value: 'tous' })),
+    )
+    .addSubcommand((s) => s.setName('etat').setDescription('Voir les salons de logs')),
+  new SlashCommandBuilder()
+    .setName('insultes')
+    .setDescription('Mots interdits de l\'anti-insulte')
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
     .setDMPermission(false)
     .addSubcommand((s) =>
-      s.setName('definir').setDescription('Définir le salon de logs')
-        .addChannelOption((o) =>
-          o.setName('salon').setDescription('Salon de logs').setRequired(true)
-            .addChannelTypes(ChannelType.GuildText),
-        ),
+      s.setName('ajouter').setDescription('Ajouter un mot ou une expression interdite')
+        .addStringOption((o) => o.setName('mot').setDescription('Mot ou expression').setRequired(true).setMaxLength(60)),
     )
-    .addSubcommand((s) => s.setName('desactiver').setDescription('Ne plus envoyer de logs'))
-    .addSubcommand((s) => s.setName('etat').setDescription('Voir le salon de logs actuel')),
+    .addSubcommand((s) =>
+      s.setName('retirer').setDescription('Retirer un mot ajouté')
+        .addStringOption((o) => o.setName('mot').setDescription('Mot ou expression').setRequired(true).setMaxLength(60)),
+    )
+    .addSubcommand((s) => s.setName('liste').setDescription('Voir les mots ajoutés'))
+    .addSubcommand((s) =>
+      s.setName('tester').setDescription('Tester si un texte serait détecté')
+        .addStringOption((o) => o.setName('texte').setDescription('Texte').setRequired(true).setMaxLength(500)),
+    ),
   new SlashCommandBuilder()
     .setName('whitelist')
     .setDescription('Membres et bots de confiance, ignorés par les protections')
@@ -252,6 +279,7 @@ async function handleBan(interaction) {
   antinuke.track(guild, interaction.user.id, AuditLogEvent.MemberBanAdd, user.id);
   log(guild, {
     level: 'danger',
+    category: 'sanctions',
     title: 'Membre banni',
     description: `${user} (${user.tag}, \`${user.id}\`) par ${interaction.user}\nRaison : ${reason ?? 'aucune'}`,
   });
@@ -282,6 +310,7 @@ async function handleUnban(interaction) {
   const linkSent = sendLink ? await sendRejoinLink(guild, ban.user, null, true).catch(() => false) : false;
   log(guild, {
     level: 'ok',
+    category: 'sanctions',
     title: 'Membre débanni',
     description: `${ban.user} (${ban.user.tag}) par ${interaction.user}\nRaison : ${reason ?? 'aucune'}`,
   });
@@ -327,6 +356,7 @@ async function handleSay(interaction) {
 
   await interaction.reply({ content: `✅ Message envoyé dans ${channel}.`, ephemeral: true });
   log(interaction.guild, {
+    category: 'chat',
     title: '/say',
     description: `${interaction.user} dans ${channel} ([voir](${sent.url}))\n\`\`\`${content.slice(0, 1000).replace(/`/g, "'")}\`\`\``,
   });
@@ -367,6 +397,7 @@ async function handleClear(interaction) {
     if (recent.size < batch.size) tooOld = true;
     const toDelete = [...recent.filter(matches).values()].slice(0, wanted - deleted);
     if (toDelete.length) {
+      logger.markClearing(channel.id);
       const done = await channel.bulkDelete(toDelete, true).catch(() => null);
       deleted += done?.size ?? 0;
     }
@@ -378,6 +409,7 @@ async function handleClear(interaction) {
   await interaction.editReply(text);
   if (deleted) {
     log(interaction.guild, {
+      category: 'chat',
       title: '/clear',
       description: `${interaction.user} a supprimé ${deleted} message(s) dans ${channel}${filters ? ` (${filters})` : ''}.`,
     });
@@ -435,6 +467,7 @@ async function handleMute(interaction) {
     .catch(() => {});
   log(interaction.guild, {
     level: 'warn',
+    category: 'sanctions',
     title: 'Membre rendu muet',
     description: `${user} (${user.tag}) par ${interaction.user} pendant ${formatDuration(duration)}\nRaison : ${reason ?? 'aucune'}`,
   });
@@ -457,30 +490,106 @@ async function handleUnmute(interaction) {
   user.send(`🔊 Tu peux de nouveau parler sur **${interaction.guild.name}**.`).catch(() => {});
   log(interaction.guild, {
     level: 'ok',
+    category: 'sanctions',
     title: 'Membre plus muet',
     description: `${user} (${user.tag}) par ${interaction.user}\nRaison : ${reason ?? 'aucune'}`,
   });
   await interaction.reply(`🔊 ${user} peut de nouveau parler.`);
 }
 
+function logsEmbed(guildId) {
+  const channels = logger.channelsOf(guildId);
+  return new EmbedBuilder()
+    .setColor(0x7c5cff)
+    .setTitle('📁 Salons de logs')
+    .setDescription('-# Chaque log va dans son salon **et** dans le salon général.')
+    .addFields(
+      Object.entries(logger.TYPES).map(([type, t]) => ({
+        name: `${t.emoji} ${t.label}`,
+        value: `${channels[type] ? `<#${channels[type]}>` : '❌ aucun'}\n-# ${t.desc}`,
+        inline: true,
+      })),
+    );
+}
+
 async function handleLogs(interaction) {
   const sub = interaction.options.getSubcommand();
+  const guild = interaction.guild;
+  const me = guild.members.me;
+
+  if (sub === 'creer') {
+    await interaction.deferReply({ ephemeral: true });
+    try {
+      // Catégorie visible seulement par le bot et les administrateurs
+      const category = await guild.channels.create({
+        name: '📁 Logs',
+        type: ChannelType.GuildCategory,
+        permissionOverwrites: [
+          { id: guild.id, deny: [PermissionFlagsBits.ViewChannel] },
+          { id: me.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks] },
+        ],
+        reason: `/logs creer par ${interaction.user.tag}`,
+      });
+      for (const [type, t] of Object.entries(logger.TYPES)) {
+        const channel = await guild.channels.create({
+          name: t.channel,
+          type: ChannelType.GuildText,
+          parent: category.id,
+          topic: `${t.emoji} Logs ${t.label.toLowerCase()} — ${t.desc}`,
+          reason: `/logs creer par ${interaction.user.tag}`,
+        });
+        logger.setChannel(guild.id, type, channel.id);
+      }
+    } catch {
+      return interaction.editReply('❌ Impossible de créer les salons (permission « Gérer les salons » manquante ?).');
+    }
+    log(guild, { level: 'ok', title: 'Salons de logs créés', description: `Par ${interaction.user}` });
+    return interaction.editReply({ content: '✅ Catégorie **📁 Logs** créée (visible seulement par les admins).', embeds: [logsEmbed(guild.id)] });
+  }
+
   if (sub === 'definir') {
+    const type = interaction.options.getString('type', true);
     const channel = interaction.options.getChannel('salon', true);
-    const me = interaction.guild.members.me;
     if (!channel.permissionsFor(me)?.has([PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks])) {
       return interaction.reply({ content: `Je ne peux pas écrire dans ${channel}.`, ephemeral: true });
     }
-    store.set(interaction.guildId, 'logChannelId', channel.id);
-    await interaction.reply({ content: `📋 Les logs seront envoyés dans ${channel}.`, ephemeral: true });
-    return log(interaction.guild, { level: 'ok', title: 'Salon de logs configuré', description: `Par ${interaction.user}` });
+    logger.setChannel(guild.id, type, channel.id);
+    log(guild, { level: 'ok', title: `Salon de logs ${logger.TYPES[type].label.toLowerCase()} configuré`, description: `${channel} par ${interaction.user}` });
+    return interaction.reply({ content: `✅ Logs ${logger.TYPES[type].label.toLowerCase()} → ${channel}`, embeds: [logsEmbed(guild.id)], ephemeral: true });
   }
+
   if (sub === 'desactiver') {
-    store.set(interaction.guildId, 'logChannelId', null);
-    return interaction.reply({ content: '📋 Logs désactivés.', ephemeral: true });
+    const type = interaction.options.getString('type', true);
+    for (const t of type === 'tous' ? Object.keys(logger.TYPES) : [type]) logger.setChannel(guild.id, t, null);
+    return interaction.reply({ content: '✅ C\'est noté.', embeds: [logsEmbed(guild.id)], ephemeral: true });
   }
-  const id = store.get(interaction.guildId).logChannelId;
-  return interaction.reply({ content: id ? `📋 Salon de logs : <#${id}>` : '📋 Aucun salon de logs.', ephemeral: true });
+
+  return interaction.reply({ embeds: [logsEmbed(guild.id)], ephemeral: true });
+}
+
+async function handleInsultes(interaction) {
+  const sub = interaction.options.getSubcommand();
+  const guildId = interaction.guildId;
+  const words = store.get(guildId).insultWords || [];
+  if (sub === 'tester') {
+    const found = findInsult(interaction.options.getString('texte', true), guildId);
+    return interaction.reply({ content: found ? `⚠️ Détecté : **${found}**` : '✅ Rien de détecté.', ephemeral: true });
+  }
+  if (sub === 'liste') {
+    return interaction.reply({
+      content: `📋 **Mots ajoutés** (en plus de la liste intégrée) :\n${words.map((w) => `• ${w}`).join('\n') || '_aucun_'}`,
+      ephemeral: true,
+    });
+  }
+  const word = interaction.options.getString('mot', true).trim().toLowerCase();
+  if (sub === 'ajouter') {
+    if (words.includes(word)) return interaction.reply({ content: 'Ce mot est déjà dans la liste.', ephemeral: true });
+    store.set(guildId, 'insultWords', [...words, word]);
+    return interaction.reply({ content: `✅ « ${word} » ajouté.`, ephemeral: true });
+  }
+  if (!words.includes(word)) return interaction.reply({ content: 'Ce mot n\'est pas dans les mots ajoutés.', ephemeral: true });
+  store.set(guildId, 'insultWords', words.filter((w) => w !== word));
+  return interaction.reply({ content: `✅ « ${word} » retiré.`, ephemeral: true });
 }
 
 async function handleWhitelist(interaction) {
@@ -515,12 +624,12 @@ async function handleWhitelist(interaction) {
     if (list.includes(user.id)) return interaction.reply({ content: `${user} est déjà dans la liste blanche.`, ephemeral: true });
     store.set(guild.id, 'whitelist', [...list, user.id]);
     await interaction.reply({ content: `🤝 ${user} ajouté à la liste blanche.`, ephemeral: true });
-    return log(guild, { level: 'warn', title: 'Liste blanche : ajout', description: `${user} (${user.tag}) ajouté par ${interaction.user}` });
+    return log(guild, { category: 'securite', level: 'warn', title: 'Liste blanche : ajout', description: `${user} (${user.tag}) ajouté par ${interaction.user}` });
   }
   if (!list.includes(user.id)) return interaction.reply({ content: `${user} n'est pas dans la liste blanche.`, ephemeral: true });
   store.set(guild.id, 'whitelist', list.filter((id) => id !== user.id));
   await interaction.reply({ content: `${user} retiré de la liste blanche.`, ephemeral: true });
-  return log(guild, { title: 'Liste blanche : retrait', description: `${user} (${user.tag}) retiré par ${interaction.user}` });
+  return log(guild, { category: 'securite', title: 'Liste blanche : retrait', description: `${user} (${user.tag}) retiré par ${interaction.user}` });
 }
 
 const TARGET_LABEL = { tous: 'tout le monde', humains: 'tous les membres humains', bots: 'tous les bots' };
@@ -621,6 +730,7 @@ async function handleKick(interaction) {
   antinuke.track(interaction.guild, interaction.user.id, AuditLogEvent.MemberKick, user.id);
   log(interaction.guild, {
     level: 'warn',
+    category: 'sanctions',
     title: 'Membre expulsé',
     description:
       `${user} (${user.tag}) par ${interaction.user}\nRaison : ${reason ?? 'aucune'}\n` +
@@ -641,6 +751,7 @@ async function handleProtection(interaction) {
   if (action !== 'etat') {
     log(interaction.guild, {
       level: action === 'on' ? 'ok' : 'warn',
+      category: 'securite',
       title: `${label} ${action === 'on' ? 'activé' : 'désactivé'}`,
       description: `Par ${interaction.user}`,
     });
@@ -666,7 +777,13 @@ async function handleSecurite(interaction) {
       })),
     );
   embed.addFields(
-    { name: '📋 Salon de logs', value: cfg.logChannelId ? `<#${cfg.logChannelId}>` : 'aucun (`/logs definir`)', inline: true },
+    {
+      name: '📁 Logs',
+      value: Object.entries(logger.channelsOf(interaction.guildId))
+        .map(([t, id]) => `${logger.TYPES[t]?.emoji ?? ''} ${id ? `<#${id}>` : '—'}`)
+        .join(' · ') + (logger.channelsOf(interaction.guildId).general ? '' : '\n-# `/logs creer` pour tout créer'),
+      inline: true,
+    },
     { name: '🤝 Liste blanche', value: `${cfg.whitelist.length} membre(s) + le propriétaire`, inline: true },
   );
   if (cfg.antiraid && antiraid.isInLockdown(interaction.guildId)) {
@@ -733,6 +850,7 @@ async function handle(interaction) {
   if (interaction.commandName === 'kick') return handleKick(interaction);
   if (interaction.commandName === 'giveaway') return giveaway.handleCommand(interaction);
   if (interaction.commandName === 'logs') return handleLogs(interaction);
+  if (interaction.commandName === 'insultes') return handleInsultes(interaction);
   if (interaction.commandName === 'ban') return handleBan(interaction);
   if (interaction.commandName === 'say') return handleSay(interaction);
   if (interaction.commandName === 'clear') return handleClear(interaction);

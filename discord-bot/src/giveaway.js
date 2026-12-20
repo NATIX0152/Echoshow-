@@ -11,6 +11,7 @@ const {
   ButtonStyle,
   ChannelType,
 } = require('discord.js');
+const { log } = require('./logger');
 
 const FILE = path.join(require('./paths').DATA_DIR, 'giveaways.json');
 const BUTTON_ID = 'giveaway:join';
@@ -165,6 +166,20 @@ async function end(client, messageId) {
   const winners = guild ? await draw(guild, g, g.winnersCount) : [];
   g.winners = winners;
   save();
+  if (guild) {
+    log(guild, {
+      category: 'giveaway',
+      level: 'ok',
+      title: 'Giveaway terminé',
+      description:
+        `**${g.prize}** — <#${g.channelId}>${channel ? ` · [voir](https://discord.com/channels/${g.guildId}/${g.channelId}/${messageId})` : ''}\n` +
+        `Gagnant(s) : ${winners.length ? winners.map((id) => `<@${id}>`).join(', ') : 'aucun'}`,
+      fields: [
+        { name: 'Participants', value: String(g.entrants.length), inline: true },
+        { name: 'Organisé par', value: `<@${g.hostId}>`, inline: true },
+      ],
+    });
+  }
   if (!channel) return;
   const message = await channel.messages.fetch(messageId).catch(() => null);
   await message?.edit({ embeds: [buildEmbed(g, true, winners)], components: [buildRow(g, true)] }).catch(() => {});
@@ -238,6 +253,17 @@ async function handleCommand(interaction) {
     giveaways[message.id] = g;
     save();
     schedule(interaction.client, message.id);
+    log(interaction.guild, {
+      category: 'giveaway',
+      title: 'Giveaway lancé',
+      user: interaction.user,
+      description: `**${g.prize}** dans ${channel} · [voir](${message.url})`,
+      fields: [
+        { name: 'Fin', value: `<t:${Math.floor(g.endsAt / 1000)}:R>`, inline: true },
+        { name: 'Gagnant(s)', value: String(g.winnersCount), inline: true },
+        { name: 'Par', value: `${interaction.user}`, inline: true },
+      ],
+    });
     return interaction.editReply(
       `✅ Giveaway lancé dans ${channel} ! (ID : \`${message.id}\`)` +
         (guaranteed ? `\n-# 🔒 Visible par toi seul : les participants avec ${guaranteed} gagneront à coup sûr.` : ''),
@@ -260,6 +286,11 @@ async function handleCommand(interaction) {
     if (!winners.length) return interaction.reply({ content: 'Plus aucun participant à tirer.', ephemeral: true });
     g.winners = [...(g.winners || []), ...winners];
     save();
+    log(interaction.guild, {
+      category: 'giveaway',
+      title: 'Giveaway : nouveau tirage',
+      description: `**${g.prize}** — par ${interaction.user}\nNouveau(x) gagnant(s) : ${winners.map((w) => `<@${w}>`).join(', ')}`,
+    });
     return interaction.reply(`🔁 Nouveau tirage pour **${g.prize}** : ${winners.map((w) => `<@${w}>`).join(', ')} !`);
   }
 

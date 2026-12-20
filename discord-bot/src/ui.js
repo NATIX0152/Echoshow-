@@ -57,8 +57,8 @@ function wrap(interaction) {
 // ---------- /help ----------
 
 const CATEGORIES = [
-  { id: 'protection', emoji: '🛡️', name: 'Protection', desc: 'Anti-raid, anti-nuke, anti-link, logs, liste blanche',
-    commands: ['antiraid', 'antinuke', 'antilink', 'securite', 'logs', 'whitelist'] },
+  { id: 'protection', emoji: '🛡️', name: 'Protection', desc: 'Anti-raid, anti-nuke, anti-link, anti-insulte, logs',
+    commands: ['antiraid', 'antinuke', 'antilink', 'antiinsulte', 'insultes', 'securite', 'logs', 'whitelist'] },
   { id: 'moderation', emoji: '🔨', name: 'Modération', desc: 'Sanctions, avertissements, salons',
     commands: ['kick', 'ban', 'unban', 'mute', 'unmute', 'warn', 'warns', 'unwarn', 'sanctions', 'clear', 'lock', 'unlock'] },
   { id: 'gestion', emoji: '⚙️', name: 'Gestion', desc: 'Rôles, messages, arrivées et départs',

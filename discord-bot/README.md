@@ -9,7 +9,8 @@
 | `/antinuke action:…` | 3 actions destructrices en 15 s (salons, rôles, bans, kicks, webhooks, renommage du serveur) **ou** ajout d'une permission dangereuse à un rôle → le responsable perd ses rôles (un bot est banni) **et toutes ses actions sont annulées** : salons et rôles recréés, bans levés, salons/rôles/webhooks créés supprimés. Pendant 10 min, chaque nouvelle action de sa part est annulée à la volée. Le propriétaire est exempté. |
 | `/antilink action:…` | Supprime instantanément les liens (même déguisés : `discord . gg`, `google.com`, messages modifiés…) des membres sans « Gérer les messages ». 3 liens en 1 min → exclusion 10 min. |
 | `/securite` | État de toutes les protections, du salon de logs et de la liste blanche |
-| `/logs definir salon` · `/logs desactiver` · `/logs etat` | Salon où le bot signale raids, nukes, liens supprimés, exclusions, kicks, bans, lock, roleall… |
+| `/logs creer` · `/logs definir type salon` · `/logs desactiver type` · `/logs etat` | 5 salons de logs : **général** (tout), **giveaways**, **chat** (messages supprimés/modifiés, insultes, liens), **sanctions** (bans, kicks, mutes, avertissements, y compris ceux faits à la main), **sécurité** (raids, tentatives de nuke, protections, liste blanche). `creer` fait tout automatiquement dans une catégorie privée. |
+| `/antiinsulte action:…` · `/insultes ajouter\|retirer\|liste\|tester` | Supprime les insultes, même déguisées (`c0nn4rd`, `c o n n a r d`…). 3 en 5 min = mute 10 min. Ajoute tes propres mots |
 | `/whitelist ajouter\|retirer membre` · `/whitelist liste` | Membres/bots de confiance ignorés par les 3 protections. **Seul le propriétaire** peut ajouter ou retirer (une personne de la liste peut tout casser sans être arrêtée). |
 
 ### Modération

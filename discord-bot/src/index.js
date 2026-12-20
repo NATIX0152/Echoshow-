@@ -10,6 +10,8 @@ const antiraid = require('./modules/antiraid');
 const antinuke = require('./modules/antinuke');
 const antilink = require('./modules/antilink');
 const perms = require('./perms');
+const chatlogs = require('./chatlogs');
+const antiinsult = require('./modules/antiinsult');
 const welcome = require('./welcome');
 const activity = require('./activity');
 const reactionroles = require('./reactionroles');
@@ -95,24 +97,61 @@ client.on(Events.GuildAuditLogEntryCreate, async (entry, guild) => {
     if (!user || user.bot) return;
     const sent = await sendRejoinLink(guild, user, entry.reason).catch(() => false);
     log(guild, {
+      category: 'sanctions',
       level: 'warn',
+      user,
       title: 'Membre expulsé',
       description:
         `${user} (${user.tag}) par <@${entry.executorId}>\nRaison : ${entry.reason ?? 'aucune'}\n` +
         `Lien de retour : ${sent ? 'envoyé en MP' : 'MP impossible (plus de serveur en commun)'}`,
     });
   }
+
+  // Sanctions faites à la main (clic droit dans Discord), pas par le bot
+  if (entry.executorId === client.user.id) return;
+  const by = `<@${entry.executorId}>`;
+  const reason = `Raison : ${entry.reason ?? 'aucune'}`;
+  if (entry.action === AuditLogEvent.MemberBanAdd || entry.action === AuditLogEvent.MemberBanRemove) {
+    const user = await client.users.fetch(entry.targetId).catch(() => null);
+    const banned = entry.action === AuditLogEvent.MemberBanAdd;
+    log(guild, {
+      category: 'sanctions',
+      level: banned ? 'danger' : 'ok',
+      user: user ?? undefined,
+      title: banned ? 'Membre banni' : 'Membre débanni',
+      description: `${user ?? `<@${entry.targetId}>`} par ${by}\n${reason}`,
+    });
+  }
+  if (entry.action === AuditLogEvent.MemberUpdate) {
+    const change = entry.changes?.find((c) => c.key === 'communication_disabled_until');
+    if (!change) return;
+    const user = await client.users.fetch(entry.targetId).catch(() => null);
+    const until = change.new ? new Date(change.new).getTime() : null;
+    log(guild, {
+      category: 'sanctions',
+      level: until ? 'warn' : 'ok',
+      user: user ?? undefined,
+      title: until ? 'Membre rendu muet' : 'Membre plus muet',
+      description: `${user ?? `<@${entry.targetId}>`} par ${by}${until ? ` — fin <t:${Math.floor(until / 1000)}:R>` : ''}\n${reason}`,
+    });
+  }
 });
 
 client.on(Events.MessageCreate, (msg) => {
   antilink.onMessage(msg).catch(console.error);
+  antiinsult.onMessage(msg).catch(console.error);
   perms.onMessage(msg).catch(console.error);
   activity.onMessage(msg);
   levels.onMessage(msg);
 });
-client.on(Events.MessageUpdate, (_old, msg) => {
-  if (!msg.partial) antilink.onMessage(msg).catch(console.error);
+client.on(Events.MessageUpdate, (old, msg) => {
+  if (msg.partial) return;
+  chatlogs.onUpdate(old, msg)?.catch?.(console.error);
+  antilink.onMessage(msg).catch(console.error);
+  antiinsult.onMessage(msg).catch(console.error);
 });
+client.on(Events.MessageDelete, (msg) => chatlogs.onDelete(msg)?.catch?.(console.error));
+client.on(Events.MessageBulkDelete, (msgs, channel) => chatlogs.onBulkDelete(msgs, channel)?.catch?.(console.error));
 
 client.on(Events.VoiceStateUpdate, activity.onVoiceStateUpdate);
 client.on(Events.ChannelDelete, tickets.onChannelDelete);
