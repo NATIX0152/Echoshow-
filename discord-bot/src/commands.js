@@ -9,6 +9,7 @@ const antiraid = require('./modules/antiraid');
 const { sendRejoinLink, kickedWithLink } = require('./invite');
 const warns = require('./warns');
 const welcome = require('./welcome');
+const activity = require('./activity');
 const giveaway = require('./giveaway');
 const { log } = require('./logger');
 const antinuke = require('./modules/antinuke');
@@ -170,6 +171,7 @@ const definitions = [
     .addStringOption((o) => o.setName('raison').setDescription('Raison')),
   ...warns.definitions,
   ...welcome.definitions,
+  ...activity.definitions,
   giveaway.definition,
   new SlashCommandBuilder()
     .setName('logs')
@@ -727,6 +729,7 @@ async function handle(interaction) {
   if (interaction.commandName === 'mute') return handleMute(interaction);
   if (warns.handles(interaction.commandName)) return warns.handle(interaction);
   if (welcome.handles(interaction.commandName)) return welcome.handle(interaction);
+  if (activity.handles(interaction.commandName)) return activity.handle(interaction);
   if (interaction.commandName === 'unmute') return handleUnmute(interaction);
   if (interaction.commandName === 'unban') return handleUnban(interaction);
   if (interaction.commandName === 'whitelist') return handleWhitelist(interaction);
