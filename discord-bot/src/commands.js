@@ -13,6 +13,7 @@ const activity = require('./activity');
 const reactionroles = require('./reactionroles');
 const tickets = require('./tickets');
 const invites = require('./invites');
+const statusvoice = require('./statusvoice');
 const levels = require('./levels');
 const economy = require('./economy');
 const ui = require('./ui');
@@ -202,6 +203,7 @@ const definitions = [
   ...reactionroles.definitions,
   ...tickets.definitions,
   ...invites.definitions,
+  ...statusvoice.definitions,
   ...levels.definitions,
   ...economy.definitions,
   ui.helpDefinition,
@@ -978,6 +980,7 @@ async function handle(interaction) {
   if (reactionroles.handles(interaction.commandName)) return reactionroles.handle(interaction);
   if (tickets.handles(interaction.commandName)) return tickets.handle(interaction);
   if (invites.handles(interaction.commandName)) return invites.handle(interaction);
+  if (statusvoice.handles(interaction.commandName)) return statusvoice.handle(interaction);
   if (levels.handles(interaction.commandName)) return levels.handle(interaction);
   if (economy.handles(interaction.commandName)) return economy.handle(interaction);
   if (interaction.commandName === 'help') return ui.handleHelp(interaction, module.exports.definitions);

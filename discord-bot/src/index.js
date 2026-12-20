@@ -18,6 +18,7 @@ const activity = require('./activity');
 const reactionroles = require('./reactionroles');
 const tickets = require('./tickets');
 const invites = require('./invites');
+const statusvoice = require('./statusvoice');
 const levels = require('./levels');
 const giveaway = require('./giveaway');
 const { sendRejoinLink, kickedWithLink } = require('./invite');
@@ -75,6 +76,7 @@ client.once(Events.ClientReady, async (c) => {
   activity.start(c);
   levels.startVoiceXp(c);
   invites.start(c).catch(console.error);
+  statusvoice.start(c);
   await Promise.all(c.guilds.cache.map(registerCommands));
 });
 
@@ -198,11 +200,21 @@ client.on(Events.InteractionCreate, async (interaction) => {
 });
 
 // Arrêt propre (Ctrl+C, arrêt du service) : on enregistre le vocal en cours
+let stopping = false;
 for (const signal of ['SIGINT', 'SIGTERM']) {
-  process.on(signal, () => {
+  process.on(signal, async () => {
+    if (stopping) return process.exit(0); // 2e Ctrl+C : on quitte tout de suite
+    stopping = true;
     activity.flush();
     levels.flush();
     invites._flush();
+    // Salon de statut en 🔴 avant de partir (5 s max)
+    if (client.isReady()) {
+      console.log('🔴 Arrêt du bot…');
+      await Promise.race([statusvoice.shutdown(client), new Promise((r) => setTimeout(r, 5000))]);
+      await new Promise((r) => setTimeout(r, 300)); // laisse partir le « quitter le vocal »
+      client.destroy();
+    }
     process.exit(0);
   });
 }

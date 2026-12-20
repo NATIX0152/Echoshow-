@@ -62,7 +62,7 @@ const CATEGORIES = [
   { id: 'moderation', emoji: '🔨', name: 'Modération', desc: 'Sanctions, avertissements, salons',
     commands: ['kick', 'ban', 'unban', 'mute', 'unmute', 'warn', 'warns', 'unwarn', 'sanctions', 'clear', 'lock', 'unlock'] },
   { id: 'gestion', emoji: '⚙️', name: 'Gestion', desc: 'Rôles, messages, arrivées et départs',
-    commands: ['rank', 'derank', 'roleall', 'rolesreaction', 'say', 'bienvenue', 'depart'], extra: ['`-perm` — liste des rôles et de leurs permissions'] },
+    commands: ['rank', 'derank', 'roleall', 'rolesreaction', 'say', 'bienvenue', 'depart', 'statut'], extra: ['`-perm` — liste des rôles et de leurs permissions'] },
   { id: 'communaute', emoji: '🎫', name: 'Communauté', desc: 'Tickets et giveaways', commands: ['ticket', 'giveaway'] },
   { id: 'niveaux', emoji: '📈', name: 'Niveaux', desc: 'XP, rang, récompenses', commands: ['rang', 'niveaux'] },
   { id: 'economie', emoji: '💰', name: 'Économie', desc: 'Argent, jeux, boutique',
