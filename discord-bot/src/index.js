@@ -9,6 +9,7 @@ const commands = require('./commands');
 const antiraid = require('./modules/antiraid');
 const antinuke = require('./modules/antinuke');
 const antilink = require('./modules/antilink');
+const antispam = require('./modules/antispam');
 const perms = require('./perms');
 const chatlogs = require('./chatlogs');
 const antiinsult = require('./modules/antiinsult');
@@ -149,6 +150,7 @@ client.on(Events.GuildAuditLogEntryCreate, async (entry, guild) => {
 
 client.on(Events.MessageCreate, (msg) => {
   antilink.onMessage(msg).catch(console.error);
+  antispam.onMessage(msg).catch(console.error);
   antiinsult.onMessage(msg).catch(console.error);
   perms.onMessage(msg).catch(console.error);
   activity.onMessage(msg);

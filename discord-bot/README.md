@@ -11,6 +11,7 @@
 | `/securite` | État de toutes les protections, du salon de logs et de la liste blanche |
 | `/logs creer` · `/logs definir type salon` · `/logs desactiver type` · `/logs etat` | 8 salons de logs : **général** (tout), **giveaways**, **chat** (messages supprimés/modifiés, insultes, liens), **sanctions** (bans, kicks, mutes, avertissements, y compris ceux faits à la main), **sécurité** (raids, tentatives de nuke, protections, liste blanche), **tickets** (ouvertures, fermetures et conversations complètes), **invitations** (qui crée une invitation, qui l'utilise, qui part), **rôles** (rank, derank, roleall). `creer` crée automatiquement les salons qui manquent dans une catégorie privée. |
 | `/antiinsulte action:…` · `/insultes ajouter\|retirer\|liste\|tester` | Supprime les insultes, même déguisées (`c0nn4rd`, `c o n n a r d`…). 3 en 5 min = mute 10 min. Ajoute tes propres mots |
+| `/antispam action:activer\|desactiver\|etat` | Flood (5 messages en 5 s), même message 3 fois en 20 s (même dans plusieurs salons), 5 mentions ou plus, @everyone sans permission → tous les messages du spam supprimés + mute 5 min, puis 30 min, puis 2 h si récidive dans l'heure. Les modos (« Gérer les messages ») et la liste blanche ne sont pas concernés |
 | `/whitelist ajouter\|retirer membre` · `/whitelist liste` | Membres/bots de confiance ignorés par les 3 protections. **Seul le propriétaire** peut ajouter ou retirer (une personne de la liste peut tout casser sans être arrêtée). |
 
 ### Modération

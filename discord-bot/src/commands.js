@@ -30,6 +30,7 @@ const PROTECTIONS = {
   antiraid: { label: 'Anti-raid', desc: 'expulse les arrivées massives (4 en 10 s → mode raid 5 min)' },
   antinuke: { label: 'Anti-nuke', desc: 'neutralise qui détruit le serveur et annule ses actions (3 en 15 s)' },
   antilink: { label: 'Anti-link', desc: 'supprime les liens des membres sans « Gérer les messages »' },
+  antispam: { label: 'Anti-spam', desc: 'flood, messages répétés, mentions de masse → suppression + mute (5 min, 30 min, 2 h)' },
   antiinsulte: { label: 'Anti-insulte', desc: 'supprime les insultes (même déguisées) · 3 en 5 min = mute 10 min' },
 };
 

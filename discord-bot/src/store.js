@@ -5,7 +5,7 @@ const path = require('path');
 const { DATA_DIR } = require('./paths');
 const FILE = path.join(DATA_DIR, 'config.json');
 
-const DEFAULTS = { antiraid: false, antinuke: false, antilink: false, antiinsulte: false, logChannelId: null, whitelist: [] };
+const DEFAULTS = { antiraid: false, antinuke: false, antilink: false, antiinsulte: false, antispam: false, logChannelId: null, whitelist: [] };
 
 let cache = {};
 try {
