@@ -78,6 +78,21 @@ Le membre clique sur le bouton, explique sa demande dans un formulaire, et un sa
 
 Gains : 15 à 25 XP par message, au plus 1 message compté par minute (le spam ne sert à rien) ; 10 XP par minute en vocal si on est au moins 2 humains, hors salon AFK et sans être en sourdine casque. Niveau n → n+1 : 5n² + 50n + 100 XP. Les rôles de récompense ne peuvent pas avoir de permissions de modération.
 
+### Économie
+| Commande | Rôle |
+|---|---|
+| `/solde [membre]` · `/richesse` | Porte-monnaie, banque, total · top 10 des plus riches |
+| `/daily` | 200 par jour, +25 par jour de série (max +250). La série se perd après 48 h sans daily |
+| `/travail` | 50 à 150 toutes les heures |
+| `/payer membre montant` | Donner de l'argent |
+| `/banque deposer\|retirer montant` | L'argent en banque ne peut pas être volé |
+| `/voler membre` | 40 % de réussite (vole 10–25 % du porte-monnaie), sinon amende de 10–20 % donnée à la victime. Toutes les 2 h |
+| `/pileouface choix mise` · `/machine mise` | Jeux. Machine : 2 identiques x1.5, 3 identiques jusqu'à x50 (retour moyen 96,5 %) |
+| `/boutique voir\|acheter` · `ajouter\|enlever` (admin) | Boutique de rôles (pas de rôle avec permissions de modération) |
+| `/eco donner\|enlever\|reset\|config` (admin) | Ajuster l'argent, remise à zéro (serveur entier : propriétaire seulement), nom/emoji de la monnaie, vol on/off |
+
+Les montants acceptent `tout`, `moitié`, `1k`, `2,5k`…
+
 ### Infos & giveaways
 | Commande | Rôle |
 |---|---|

@@ -13,6 +13,7 @@ const activity = require('./activity');
 const reactionroles = require('./reactionroles');
 const tickets = require('./tickets');
 const levels = require('./levels');
+const economy = require('./economy');
 const giveaway = require('./giveaway');
 const { log } = require('./logger');
 const antinuke = require('./modules/antinuke');
@@ -178,6 +179,7 @@ const definitions = [
   ...reactionroles.definitions,
   ...tickets.definitions,
   ...levels.definitions,
+  ...economy.definitions,
   giveaway.definition,
   new SlashCommandBuilder()
     .setName('logs')
@@ -739,6 +741,7 @@ async function handle(interaction) {
   if (reactionroles.handles(interaction.commandName)) return reactionroles.handle(interaction);
   if (tickets.handles(interaction.commandName)) return tickets.handle(interaction);
   if (levels.handles(interaction.commandName)) return levels.handle(interaction);
+  if (economy.handles(interaction.commandName)) return economy.handle(interaction);
   if (interaction.commandName === 'unmute') return handleUnmute(interaction);
   if (interaction.commandName === 'unban') return handleUnban(interaction);
   if (interaction.commandName === 'whitelist') return handleWhitelist(interaction);
