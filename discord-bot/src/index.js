@@ -1,4 +1,8 @@
-require('dotenv').config();
+require('dotenv').config({ path: require('path').join(require('./paths').ROOT, '.env') });
+
+/* global BOT_TOKEN */
+// Token : variable d'environnement / fichier .env, sinon celui écrit en haut du fichier unique
+const TOKEN = process.env.DISCORD_TOKEN || (typeof BOT_TOKEN !== 'undefined' ? BOT_TOKEN : '');
 const { Client, GatewayIntentBits, Events, Partials, AuditLogEvent } = require('discord.js');
 const commands = require('./commands');
 const antiraid = require('./modules/antiraid');
@@ -14,8 +18,8 @@ const giveaway = require('./giveaway');
 const { sendRejoinLink, kickedWithLink } = require('./invite');
 const { log } = require('./logger');
 
-if (!process.env.DISCORD_TOKEN) {
-  console.error('DISCORD_TOKEN manquant : copie .env.example en .env et remplis-le.');
+if (!TOKEN || TOKEN.includes('METS_TON_TOKEN')) {
+  console.error('Token manquant : mets ton token en haut de index.js (ou DISCORD_TOKEN dans un fichier .env).');
   process.exit(1);
 }
 
@@ -132,7 +136,9 @@ process.on('unhandledRejection', (err) => {
   console.error('Erreur non gérée :', err);
 });
 
-client.login(process.env.DISCORD_TOKEN).catch((err) => {
+require('./canvas').init();
+
+client.login(TOKEN).catch((err) => {
   if (/disallowed intents/i.test(err.message)) {
     console.error(
       '\n❌ Discord refuse la connexion : il faut activer 2 options sur le portail développeur.\n' +
@@ -141,7 +147,7 @@ client.login(process.env.DISCORD_TOKEN).catch((err) => {
         '   Enregistre, puis relance le bot.\n',
     );
   } else if (/token/i.test(err.code ?? '') || /token/i.test(err.message)) {
-    console.error('\n❌ Token invalide : vérifie DISCORD_TOKEN dans le fichier .env (Bot → Reset Token sur le portail).\n');
+    console.error('\n❌ Token invalide : vérifie le token (en haut de index.js ou dans .env). Nouveau token : portail Discord → Bot → Reset Token.\n');
   } else {
     console.error('\n❌ Connexion impossible :', err.message, '\n');
   }

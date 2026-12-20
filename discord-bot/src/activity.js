@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 
-const FILE = path.join(__dirname, '..', 'data', 'activity.json');
+const FILE = path.join(require('./paths').DATA_DIR, 'activity.json');
 let data = {}; // guildId -> userId -> { messages, voiceMs }
 try {
   data = JSON.parse(fs.readFileSync(FILE, 'utf8'));

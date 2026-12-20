@@ -9,7 +9,7 @@ const { sendRejoinLink, kickedWithLink } = require('./invite');
 const { parseDuration } = require('./giveaway');
 const antinuke = require('./modules/antinuke');
 
-const FILE = path.join(__dirname, '..', 'data', 'warns.json');
+const FILE = path.join(require('./paths').DATA_DIR, 'warns.json');
 let data = {}; // guildId -> userId -> [{ id, reason, modId, at }]
 try {
   data = JSON.parse(fs.readFileSync(FILE, 'utf8'));

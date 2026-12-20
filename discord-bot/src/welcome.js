@@ -9,14 +9,10 @@ const {
   AttachmentBuilder,
   EmbedBuilder,
 } = require('discord.js');
-const { createCanvas, loadImage, GlobalFonts } = require('@napi-rs/canvas');
+const canvasLib = require('./canvas');
 const store = require('./store');
 
-const FONTS = path.join(__dirname, '..', 'assets', 'fonts');
-GlobalFonts.registerFromPath(path.join(FONTS, 'Poppins-Bold.ttf'), 'PoppinsBold');
-GlobalFonts.registerFromPath(path.join(FONTS, 'Poppins-Medium.ttf'), 'PoppinsMedium');
-
-const BG_DIR = path.join(__dirname, '..', 'data', 'backgrounds');
+const BG_DIR = path.join(require('./paths').DATA_DIR, 'backgrounds');
 const MAX_BG_BYTES = 8 * 1024 * 1024;
 
 const TYPES = {
@@ -88,6 +84,9 @@ function drawCover(ctx, img, w, h) {
 }
 
 async function renderCard(member, cfg) {
+  const lib = canvasLib.get();
+  if (!lib) return null; // librairie d'images pas encore prête
+  const { createCanvas, loadImage } = lib;
   const W = 1024;
   const H = 450;
   const canvas = createCanvas(W, H);
@@ -187,9 +186,12 @@ async function saveBackground(guildId, type, url) {
   if (!/^image\/(png|jpe?g|webp|gif)/.test(mime)) throw new Error('Ce lien n\'est pas une image (PNG, JPG, WEBP ou GIF).');
   const buf = Buffer.from(await res.arrayBuffer());
   if (buf.length > MAX_BG_BYTES) throw new Error('Image trop lourde (8 Mo max).');
-  await loadImage(buf).catch(() => {
-    throw new Error('Image illisible.');
-  });
+  const lib = canvasLib.get();
+  if (lib) {
+    await lib.loadImage(buf).catch(() => {
+      throw new Error('Image illisible.');
+    });
+  }
   fs.mkdirSync(BG_DIR, { recursive: true });
   const ext = mime.split('/')[1].replace('jpeg', 'jpg');
   const file = `${guildId}-${type}.${ext}`;

@@ -6,7 +6,7 @@ const { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder } = require('disc
 const store = require('./store');
 const { log } = require('./logger');
 
-const FILE = path.join(__dirname, '..', 'data', 'economy.json');
+const FILE = path.join(require('./paths').DATA_DIR, 'economy.json');
 let data = {}; // guildId -> userId -> compte
 try {
   data = JSON.parse(fs.readFileSync(FILE, 'utf8'));

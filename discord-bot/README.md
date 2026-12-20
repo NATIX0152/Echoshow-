@@ -117,7 +117,14 @@ Les messages et le temps en vocal sont comptés à partir du moment où le bot e
    npm start
    ```
 
-## Hébergeur (bot-hosting, Pterodactyl…)
+## Version « 1 seul fichier » (le plus simple pour un hébergeur)
+`npm run build` crée `dist/index.js` : tout le bot (discord.js, code, polices) dans un seul fichier, avec le token de `.env` écrit en haut.
+1. Crée un serveur **Node.js** (18+) chez l'hébergeur.
+2. Dépose uniquement `index.js` dans le serveur, puis démarre. C'est tout.
+
+Au premier démarrage, le bot installe tout seul la librairie d'images (le seul morceau qui ne peut pas être dans le fichier) et crée son dossier `data/`. Si l'installation échoue, le bot marche quand même, sans les images. `dist/` n'est jamais envoyé sur GitHub (il contient le token).
+
+## Hébergeur, version dossier complet
 - Le serveur doit être de type **Node.js** (pas Java, pas Python). Version 18 ou plus (22 conseillé).
 - Envoie le **contenu** du dossier `discord-bot` à la racine du serveur : `package.json` et `index.js` doivent être directement dans `/home/container`. N'envoie pas `node_modules` (l'hébergeur fait `npm install`).
 - Fichier de démarrage : `index.js`.

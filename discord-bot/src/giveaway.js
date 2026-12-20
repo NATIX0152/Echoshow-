@@ -12,7 +12,7 @@ const {
   ChannelType,
 } = require('discord.js');
 
-const FILE = path.join(__dirname, '..', 'data', 'giveaways.json');
+const FILE = path.join(require('./paths').DATA_DIR, 'giveaways.json');
 const BUTTON_ID = 'giveaway:join';
 const MAX_BONUS = 3;
 

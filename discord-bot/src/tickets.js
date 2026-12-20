@@ -19,7 +19,7 @@ const {
 const store = require('./store');
 const { log } = require('./logger');
 
-const FILE = path.join(__dirname, '..', 'data', 'tickets.json');
+const FILE = path.join(require('./paths').DATA_DIR, 'tickets.json');
 let tickets = {}; // channelId -> { guildId, ownerId, number, reason, claimedBy, openedAt, members: [] }
 try {
   tickets = JSON.parse(fs.readFileSync(FILE, 'utf8'));

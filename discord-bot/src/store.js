@@ -2,7 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const DATA_DIR = path.join(__dirname, '..', 'data');
+const { DATA_DIR } = require('./paths');
 const FILE = path.join(DATA_DIR, 'config.json');
 
 const DEFAULTS = { antiraid: false, antinuke: false, antilink: false, logChannelId: null, whitelist: [] };

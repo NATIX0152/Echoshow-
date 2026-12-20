@@ -5,7 +5,7 @@ const path = require('path');
 const { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder, ChannelType } = require('discord.js');
 const { log } = require('./logger');
 
-const FILE = path.join(__dirname, '..', 'data', 'reactionroles.json');
+const FILE = path.join(require('./paths').DATA_DIR, 'reactionroles.json');
 let panels = {}; // messageId -> { guildId, channelId, title, description, color, unique, roles: [{ roleId, emoji, key, description }] }
 try {
   panels = JSON.parse(fs.readFileSync(FILE, 'utf8'));

@@ -9,11 +9,10 @@ const {
   AttachmentBuilder,
   ChannelType,
 } = require('discord.js');
-const { createCanvas, loadImage } = require('@napi-rs/canvas');
+const canvasLib = require('./canvas');
 const store = require('./store');
-require('./welcome'); // enregistre les polices Poppins
 
-const FILE = path.join(__dirname, '..', 'data', 'levels.json');
+const FILE = path.join(require('./paths').DATA_DIR, 'levels.json');
 let data = {}; // guildId -> userId -> { xp, last }
 try {
   data = JSON.parse(fs.readFileSync(FILE, 'utf8'));
@@ -157,6 +156,9 @@ function fit(ctx, text, max, size, family) {
 }
 
 async function renderRankCard({ name, avatarURL, level, current, needed, rank, totalXp, color }) {
+  const lib = canvasLib.get();
+  if (!lib) return null; // librairie d'images pas encore prête
+  const { createCanvas, loadImage } = lib;
   const W = 934;
   const H = 282;
   const canvas = createCanvas(W, H);
@@ -352,6 +354,18 @@ async function handle(interaction) {
       color: configOf(guild.id).color,
     });
     const note = configOf(guild.id).enabled ? '' : '-# Les niveaux sont désactivés sur ce serveur (`/niveaux activer`).';
+    if (!png) {
+      // Pas de librairie d'images : version texte
+      const filled = Math.round((current / needed) * 20);
+      const rank = rankOf(guild.id, user.id);
+      const embed = new EmbedBuilder()
+        .setColor(configOf(guild.id).color)
+        .setAuthor({ name: member?.displayName ?? user.username, iconURL: user.displayAvatarURL() })
+        .setDescription(
+          `**Niveau ${level}**${rank ? ` · Rang #${rank}` : ''}\n\`${'█'.repeat(filled)}${'░'.repeat(20 - filled)}\` ${current} / ${needed} XP\n-# ${xp.toLocaleString('fr-FR')} XP au total`,
+        );
+      return interaction.editReply({ content: note || undefined, embeds: [embed] });
+    }
     return interaction.editReply({ content: note || undefined, files: [new AttachmentBuilder(png, { name: 'rang.png' })] });
   }
 
