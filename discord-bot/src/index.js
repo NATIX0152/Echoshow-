@@ -7,6 +7,7 @@ const antilink = require('./modules/antilink');
 const perms = require('./perms');
 const giveaway = require('./giveaway');
 const { sendRejoinLink } = require('./invite');
+const { log } = require('./logger');
 
 if (!process.env.DISCORD_TOKEN) {
   console.error('DISCORD_TOKEN manquant : copie .env.example en .env et remplis-le.');
@@ -51,7 +52,15 @@ client.on(Events.GuildAuditLogEntryCreate, async (entry, guild) => {
     const key = `${guild.id}:${entry.targetId}`;
     if (commands.kickedWithLink.delete(key)) return; // déjà envoyé par /kick
     const user = await client.users.fetch(entry.targetId).catch(() => null);
-    if (user && !user.bot) sendRejoinLink(guild, user, entry.reason).catch(() => {});
+    if (!user || user.bot) return;
+    const sent = await sendRejoinLink(guild, user, entry.reason).catch(() => false);
+    log(guild, {
+      level: 'warn',
+      title: 'Membre expulsé',
+      description:
+        `${user} (${user.tag}) par <@${entry.executorId}>\nRaison : ${entry.reason ?? 'aucune'}\n` +
+        `Lien de retour : ${sent ? 'envoyé en MP' : 'MP impossible (plus de serveur en commun)'}`,
+    });
   }
 });
 
@@ -67,6 +76,9 @@ client.on(Events.InteractionCreate, async (interaction) => {
   try {
     if (interaction.isButton() && interaction.customId === giveaway.BUTTON_ID) {
       return await giveaway.handleButton(interaction);
+    }
+    if (interaction.isAutocomplete() && interaction.commandName === 'unban') {
+      return await commands.handleUnbanAutocomplete(interaction);
     }
     if (interaction.isChatInputCommand()) await commands.handle(interaction);
   } catch (err) {

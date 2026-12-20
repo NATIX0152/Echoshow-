@@ -3,6 +3,7 @@
 // remet comme avant.
 const { GuildVerificationLevel } = require('discord.js');
 const store = require('../store');
+const { log } = require('../logger');
 
 const JOIN_LIMIT = 4;            // arrivées…
 const JOIN_WINDOW_MS = 10_000;   // …dans cette fenêtre = raid
@@ -13,7 +14,14 @@ const lockdown = new Map(); // guildId -> { until, previousLevel, timer }
 
 const isInLockdown = (guildId) => (lockdown.get(guildId)?.until || 0) > Date.now();
 
-const kick = (member, reason) => member.kick(reason).catch(() => {});
+const kick = (member, reason) =>
+  member.kick(reason).then(
+    () => {
+      const state = lockdown.get(member.guild.id);
+      if (state) state.kicked++;
+    },
+    () => {},
+  );
 
 async function startLockdown(guild) {
   const state = lockdown.get(guild.id);
@@ -29,9 +37,16 @@ async function startLockdown(guild) {
   lockdown.set(guild.id, {
     until,
     previousLevel,
+    kicked: 0,
     timer: setTimeout(() => endLockdown(guild), LOCKDOWN_MS),
   });
-  console.warn(`[anti-raid] Raid détecté sur ${guild.name} : mode raid activé`);
+  log(guild, {
+    level: 'danger',
+    title: 'Raid détecté : mode raid activé',
+    description:
+      `${JOIN_LIMIT} arrivées ou plus en ${JOIN_WINDOW_MS / 1000} s.\n` +
+      'Les nouveaux arrivants sont expulsés et la vérification est au maximum pendant 5 min.',
+  });
   if (previousLevel < GuildVerificationLevel.VeryHigh) {
     guild.setVerificationLevel(GuildVerificationLevel.VeryHigh, 'Anti-raid : mode raid').catch(() => {});
   }
@@ -44,12 +59,17 @@ async function endLockdown(guild) {
   if (state && guild.verificationLevel !== state.previousLevel) {
     await guild.setVerificationLevel(state.previousLevel, 'Anti-raid : fin du mode raid').catch(() => {});
   }
-  console.log(`[anti-raid] Fin du mode raid sur ${guild.name}`);
+  log(guild, {
+    level: 'ok',
+    title: 'Fin du mode raid',
+    description: `${state?.kicked ?? 0} compte(s) expulsé(s). Niveau de vérification remis comme avant.`,
+  });
 }
 
 async function onMemberJoin(member) {
   const guild = member.guild;
   if (!store.get(guild.id).antiraid || member.user.bot) return;
+  if (store.isTrusted(guild, member.id)) return;
 
   // Déjà en mode raid : expulsion immédiate
   if (isInLockdown(guild.id)) {

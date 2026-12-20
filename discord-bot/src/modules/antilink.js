@@ -3,6 +3,7 @@
 // les membres qui ont « Gérer les messages ». Récidive = exclusion temporaire.
 const { PermissionFlagsBits } = require('discord.js');
 const store = require('../store');
+const { log } = require('../logger');
 
 const TLDS = 'com|net|org|gg|io|co|fr|be|ch|ca|me|tv|xyz|ru|info|biz|app|dev|link|ly|to|sh|site|online|store|shop|club|top|live|gift|cc';
 const PATTERNS = [
@@ -29,6 +30,7 @@ async function onMessage(message) {
   if (!message.guild || message.author?.bot) return;
   if (!store.get(message.guild.id).antilink) return;
   if (message.member?.permissions.has(PermissionFlagsBits.ManageMessages)) return;
+  if (store.isTrusted(message.guild, message.author.id)) return;
   if (!hasLink(message)) return;
 
   const key = `${message.guild.id}:${message.author.id}`;
@@ -38,12 +40,22 @@ async function onMessage(message) {
   strikes.set(key, recent);
 
   const tasks = [message.delete().catch(() => {})];
+  const excerpt = message.content.slice(0, 500).replace(/`/g, "'");
   if (recent.length >= STRIKE_LIMIT && message.member?.moderatable) {
     strikes.delete(key);
     tasks.push(message.member.timeout(TIMEOUT_MS, 'Anti-link : envoi de liens répété').catch(() => {}));
     tasks.push(sendTemp(message, `${message.author} a été exclu 10 minutes pour envoi de liens répété.`));
+    log(message.guild, {
+      level: 'warn',
+      title: 'Anti-link : membre exclu 10 min',
+      description: `${message.author} (${message.author.tag}) dans ${message.channel} — ${STRIKE_LIMIT} liens en 1 min.\n\`\`\`${excerpt}\`\`\``,
+    });
   } else {
     tasks.push(sendTemp(message, `${message.author}, les liens ne sont pas autorisés ici (${recent.length}/${STRIKE_LIMIT}).`));
+    log(message.guild, {
+      title: 'Anti-link : lien supprimé',
+      description: `${message.author} (${message.author.tag}) dans ${message.channel}\n\`\`\`${excerpt}\`\`\``,
+    });
   }
   await Promise.all(tasks);
 }

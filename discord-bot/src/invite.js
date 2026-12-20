@@ -20,12 +20,12 @@ async function createInvite(guild, reason) {
 
 // Le MP doit partir AVANT l'expulsion : après, le bot ne partage plus de
 // serveur avec la personne et Discord refuse souvent le message.
-async function sendRejoinLink(guild, user, kickReason) {
+async function sendRejoinLink(guild, user, kickReason, unbanned = false) {
   const url = await createInvite(guild, `Lien de retour pour ${user.tag}`);
   if (!url) return false;
   const embed = new EmbedBuilder()
     .setColor(0xfaa61a)
-    .setTitle(`Tu as été expulsé de ${guild.name}`)
+    .setTitle(unbanned ? `Tu as été débanni de ${guild.name}` : `Tu as été expulsé de ${guild.name}`)
     .setDescription(`${kickReason ? `Raison : ${kickReason}\n\n` : ''}Tu peux revenir avec ce lien :\n${url}`);
   return user.send({ embeds: [embed] }).then(() => true).catch(() => false);
 }

@@ -5,7 +5,7 @@ const path = require('path');
 const DATA_DIR = path.join(__dirname, '..', 'data');
 const FILE = path.join(DATA_DIR, 'config.json');
 
-const DEFAULTS = { antiraid: false, antinuke: false, antilink: false };
+const DEFAULTS = { antiraid: false, antinuke: false, antilink: false, logChannelId: null, whitelist: [] };
 
 let cache = {};
 try {
@@ -29,4 +29,10 @@ function set(guildId, key, value) {
   return cache[guildId];
 }
 
-module.exports = { get, set };
+// Liste blanche : ces membres/bots sont ignorés par toutes les protections.
+// Le propriétaire du serveur est toujours considéré comme de confiance.
+function isTrusted(guild, userId) {
+  return userId === guild.ownerId || get(guild.id).whitelist.includes(userId);
+}
+
+module.exports = { get, set, isTrusted };

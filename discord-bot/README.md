@@ -8,17 +8,23 @@
 | `/antiraid action:activer\|désactiver\|état` | 4 arrivées en 10 s → **mode raid** : toute la vague est expulsée d'un coup, chaque nouvel arrivant est expulsé, le niveau de vérification passe au maximum puis revient à la normale après 5 min sans nouvelle vague. Désactiver lève le mode raid tout de suite. |
 | `/antinuke action:…` | 3 actions destructrices en 15 s (salons, rôles, bans, kicks, webhooks, renommage du serveur) **ou** ajout d'une permission dangereuse à un rôle → le responsable perd ses rôles (un bot est banni) **et toutes ses actions sont annulées** : salons et rôles recréés, bans levés, salons/rôles/webhooks créés supprimés. Pendant 10 min, chaque nouvelle action de sa part est annulée à la volée. Le propriétaire est exempté. |
 | `/antilink action:…` | Supprime instantanément les liens (même déguisés : `discord . gg`, `google.com`, messages modifiés…) des membres sans « Gérer les messages ». 3 liens en 1 min → exclusion 10 min. |
-| `/securite` | État de toutes les protections |
+| `/securite` | État de toutes les protections, du salon de logs et de la liste blanche |
+| `/logs definir salon` · `/logs desactiver` · `/logs etat` | Salon où le bot signale raids, nukes, liens supprimés, exclusions, kicks, bans, lock, roleall… |
+| `/whitelist ajouter\|retirer membre` · `/whitelist liste` | Membres/bots de confiance ignorés par les 3 protections. **Seul le propriétaire** peut ajouter ou retirer (une personne de la liste peut tout casser sans être arrêtée). |
 
 ### Modération
 | Commande | Rôle |
 |---|---|
 | `/kick membre [raison]` | Expulse et envoie **avant** un lien d'invitation en MP |
+| `/ban membre [raison] [supprimer_messages]` | Bannit (marche aussi avec un ID de quelqu'un absent du serveur) et prévient la personne en MP avant |
+| `/unban utilisateur [raison] [envoyer_lien]` | Débannit (liste des bannis proposée en tapant) et tente d'envoyer un lien de retour |
 | `/lock [salon]` / `/unlock [salon]` | Verrouille / déverrouille un salon pour @everyone |
 | `/roleall role [cible]` | Donne un rôle à tout le monde, aux humains seulement ou aux bots seulement |
 | `-perm` (dans le chat) | Liste tous les rôles du plus haut au plus bas avec leurs permissions et leur nombre de membres |
 
 Quand un modo expulse quelqu'un sans passer par `/kick`, le bot tente aussi de lui envoyer le lien en MP (ça ne marche que si la personne partage encore un serveur avec le bot ; utilise `/kick` pour que ça marche à chaque fois). Les expulsions anti-raid/anti-nuke n'envoient pas de lien.
+
+`/ban` et `/kick` comptent pour l'anti-nuke au nom du modo qui les lance : un modo qui enchaîne 3 bans en 15 s est neutralisé et ses bans sont annulés, même s'il passe par le bot.
 
 ### Infos & giveaways
 | Commande | Rôle |

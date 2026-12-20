@@ -8,6 +8,9 @@ const store = require('./store');
 const antiraid = require('./modules/antiraid');
 const { sendRejoinLink } = require('./invite');
 const giveaway = require('./giveaway');
+const { log } = require('./logger');
+const antinuke = require('./modules/antinuke');
+const { AuditLogEvent } = require('discord.js');
 
 // Expulsions faites par /kick (le lien est déjà parti, inutile de le renvoyer)
 const kickedWithLink = new Set();
@@ -91,8 +94,209 @@ const definitions = [
     .setDMPermission(false)
     .addUserOption((o) => o.setName('membre').setDescription('Membre à expulser').setRequired(true))
     .addStringOption((o) => o.setName('raison').setDescription('Raison')),
+  new SlashCommandBuilder()
+    .setName('ban')
+    .setDescription('Bannir un membre (ou un ID, même s\'il n\'est pas sur le serveur)')
+    .setDefaultMemberPermissions(PermissionFlagsBits.BanMembers)
+    .setDMPermission(false)
+    .addUserOption((o) => o.setName('membre').setDescription('Membre ou ID').setRequired(true))
+    .addStringOption((o) => o.setName('raison').setDescription('Raison'))
+    .addIntegerOption((o) =>
+      o.setName('supprimer_messages').setDescription('Supprimer ses messages récents')
+        .addChoices(
+          { name: 'non', value: 0 },
+          { name: 'dernière heure', value: 3600 },
+          { name: 'dernières 24 h', value: 86400 },
+          { name: '7 derniers jours', value: 604800 },
+        ),
+    ),
+  new SlashCommandBuilder()
+    .setName('unban')
+    .setDescription('Débannir quelqu\'un')
+    .setDefaultMemberPermissions(PermissionFlagsBits.BanMembers)
+    .setDMPermission(false)
+    .addStringOption((o) =>
+      o.setName('utilisateur').setDescription('Pseudo ou ID de la personne bannie').setRequired(true).setAutocomplete(true),
+    )
+    .addStringOption((o) => o.setName('raison').setDescription('Raison'))
+    .addBooleanOption((o) => o.setName('envoyer_lien').setDescription('Lui envoyer un lien pour revenir en MP (défaut : oui)')),
   giveaway.definition,
+  new SlashCommandBuilder()
+    .setName('logs')
+    .setDescription('Choisir le salon où le bot signale raids, nukes, liens et sanctions')
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+    .setDMPermission(false)
+    .addSubcommand((s) =>
+      s.setName('definir').setDescription('Définir le salon de logs')
+        .addChannelOption((o) =>
+          o.setName('salon').setDescription('Salon de logs').setRequired(true)
+            .addChannelTypes(ChannelType.GuildText),
+        ),
+    )
+    .addSubcommand((s) => s.setName('desactiver').setDescription('Ne plus envoyer de logs'))
+    .addSubcommand((s) => s.setName('etat').setDescription('Voir le salon de logs actuel')),
+  new SlashCommandBuilder()
+    .setName('whitelist')
+    .setDescription('Membres et bots de confiance, ignorés par les protections')
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+    .setDMPermission(false)
+    .addSubcommand((s) =>
+      s.setName('ajouter').setDescription('Ajouter un membre ou un bot (propriétaire uniquement)')
+        .addUserOption((o) => o.setName('membre').setDescription('Membre ou bot').setRequired(true)),
+    )
+    .addSubcommand((s) =>
+      s.setName('retirer').setDescription('Retirer un membre ou un bot (propriétaire uniquement)')
+        .addUserOption((o) => o.setName('membre').setDescription('Membre ou bot').setRequired(true)),
+    )
+    .addSubcommand((s) => s.setName('liste').setDescription('Voir la liste blanche')),
 ];
+
+async function handleBan(interaction) {
+  const guild = interaction.guild;
+  const user = interaction.options.getUser('membre', true);
+  const reason = interaction.options.getString('raison') ?? undefined;
+  const deleteMessageSeconds = interaction.options.getInteger('supprimer_messages') ?? 0;
+
+  if (user.id === interaction.user.id) return interaction.reply({ content: 'Tu ne peux pas te bannir toi-même.', ephemeral: true });
+  if (user.id === guild.ownerId) return interaction.reply({ content: 'Impossible de bannir le propriétaire.', ephemeral: true });
+  const member = await guild.members.fetch(user.id).catch(() => null);
+  if (member) {
+    if (!member.bannable) return interaction.reply({ content: 'Je ne peux pas bannir ce membre (rôle trop haut).', ephemeral: true });
+    if (interaction.user.id !== guild.ownerId && member.roles.highest.position >= interaction.member.roles.highest.position) {
+      return interaction.reply({ content: 'Tu ne peux pas bannir quelqu\'un de rang égal ou supérieur.', ephemeral: true });
+    }
+  }
+  await interaction.deferReply();
+
+  // Prévenir avant (après le ban, le MP ne passe plus)
+  const dm = member
+    ? await user
+        .send({
+          embeds: [
+            new EmbedBuilder()
+              .setColor(0xed4245)
+              .setTitle(`Tu as été banni de ${guild.name}`)
+              .setDescription(`Raison : ${reason ?? 'aucune'}`),
+          ],
+        })
+        .then(() => true, () => false)
+    : false;
+
+  try {
+    await guild.members.ban(user.id, { reason: `${reason ?? 'Sans raison'} — par ${interaction.user.tag}`, deleteMessageSeconds });
+  } catch {
+    return interaction.editReply('❌ Bannissement impossible (ID invalide ou permission manquante).');
+  }
+  antinuke.track(guild, interaction.user.id, AuditLogEvent.MemberBanAdd, user.id);
+  log(guild, {
+    level: 'danger',
+    title: 'Membre banni',
+    description: `${user} (${user.tag}, \`${user.id}\`) par ${interaction.user}\nRaison : ${reason ?? 'aucune'}`,
+  });
+  await interaction.editReply(`🔨 **${user.tag}** a été banni.${member ? (dm ? ' Il a été prévenu en MP.' : ' (MP impossible.)') : ''}`);
+}
+
+async function handleUnban(interaction) {
+  const guild = interaction.guild;
+  const input = interaction.options.getString('utilisateur', true).trim();
+  const reason = interaction.options.getString('raison') ?? undefined;
+  const sendLink = interaction.options.getBoolean('envoyer_lien') ?? true;
+  const id = input.replace(/[<@!>]/g, '');
+
+  await interaction.deferReply();
+  const bans = await guild.bans.fetch().catch(() => null);
+  const ban =
+    bans?.get(id) ??
+    bans?.find((b) => b.user.username.toLowerCase() === input.toLowerCase() || b.user.tag.toLowerCase() === input.toLowerCase());
+  if (!ban) return interaction.editReply('❌ Personne de banni ne correspond à ça.');
+
+  try {
+    await guild.members.unban(ban.user.id, `${reason ?? 'Sans raison'} — par ${interaction.user.tag}`);
+  } catch {
+    return interaction.editReply('❌ Débannissement impossible (permission manquante).');
+  }
+  // Après un unban, plus de serveur en commun : le MP ne passe que si la
+  // personne partage un autre serveur avec le bot.
+  const linkSent = sendLink ? await sendRejoinLink(guild, ban.user, null, true).catch(() => false) : false;
+  log(guild, {
+    level: 'ok',
+    title: 'Membre débanni',
+    description: `${ban.user} (${ban.user.tag}) par ${interaction.user}\nRaison : ${reason ?? 'aucune'}`,
+  });
+  await interaction.editReply(
+    `✅ **${ban.user.tag}** a été débanni.${sendLink ? (linkSent ? ' Lien de retour envoyé en MP.' : ' (MP impossible : aucun serveur en commun avec le bot.)') : ''}`,
+  );
+}
+
+async function handleUnbanAutocomplete(interaction) {
+  const query = interaction.options.getFocused().toLowerCase();
+  const bans = await interaction.guild.bans.fetch().catch(() => null);
+  const choices = [...(bans?.values() ?? [])]
+    .filter((b) => b.user.tag.toLowerCase().includes(query) || b.user.id.includes(query))
+    .slice(0, 25)
+    .map((b) => ({ name: `${b.user.tag} (${b.user.id})`.slice(0, 100), value: b.user.id }));
+  await interaction.respond(choices).catch(() => {});
+}
+
+async function handleLogs(interaction) {
+  const sub = interaction.options.getSubcommand();
+  if (sub === 'definir') {
+    const channel = interaction.options.getChannel('salon', true);
+    const me = interaction.guild.members.me;
+    if (!channel.permissionsFor(me)?.has([PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks])) {
+      return interaction.reply({ content: `Je ne peux pas écrire dans ${channel}.`, ephemeral: true });
+    }
+    store.set(interaction.guildId, 'logChannelId', channel.id);
+    await interaction.reply({ content: `📋 Les logs seront envoyés dans ${channel}.`, ephemeral: true });
+    return log(interaction.guild, { level: 'ok', title: 'Salon de logs configuré', description: `Par ${interaction.user}` });
+  }
+  if (sub === 'desactiver') {
+    store.set(interaction.guildId, 'logChannelId', null);
+    return interaction.reply({ content: '📋 Logs désactivés.', ephemeral: true });
+  }
+  const id = store.get(interaction.guildId).logChannelId;
+  return interaction.reply({ content: id ? `📋 Salon de logs : <#${id}>` : '📋 Aucun salon de logs.', ephemeral: true });
+}
+
+async function handleWhitelist(interaction) {
+  const sub = interaction.options.getSubcommand();
+  const guild = interaction.guild;
+  const list = store.get(guild.id).whitelist;
+
+  if (sub === 'liste') {
+    const lines = [`👑 <@${guild.ownerId}> (propriétaire, toujours de confiance)`, ...list.map((id) => `• <@${id}>`)];
+    return interaction.reply({
+      embeds: [
+        new EmbedBuilder()
+          .setTitle('🤝 Liste blanche')
+          .setColor(0x57f287)
+          .setDescription(lines.join('\n'))
+          .setFooter({ text: 'Ignorés par l\'anti-raid, l\'anti-nuke et l\'anti-link' }),
+      ],
+      ephemeral: true,
+    });
+  }
+
+  // Ajouter quelqu'un à la liste blanche, c'est lui permettre de détruire le
+  // serveur sans être arrêté : seul le propriétaire peut le faire.
+  if (interaction.user.id !== guild.ownerId) {
+    return interaction.reply({ content: 'Seul le propriétaire du serveur peut modifier la liste blanche.', ephemeral: true });
+  }
+  const user = interaction.options.getUser('membre', true);
+  if (user.id === guild.ownerId) {
+    return interaction.reply({ content: 'Le propriétaire est déjà toujours de confiance.', ephemeral: true });
+  }
+  if (sub === 'ajouter') {
+    if (list.includes(user.id)) return interaction.reply({ content: `${user} est déjà dans la liste blanche.`, ephemeral: true });
+    store.set(guild.id, 'whitelist', [...list, user.id]);
+    await interaction.reply({ content: `🤝 ${user} ajouté à la liste blanche.`, ephemeral: true });
+    return log(guild, { level: 'warn', title: 'Liste blanche : ajout', description: `${user} (${user.tag}) ajouté par ${interaction.user}` });
+  }
+  if (!list.includes(user.id)) return interaction.reply({ content: `${user} n'est pas dans la liste blanche.`, ephemeral: true });
+  store.set(guild.id, 'whitelist', list.filter((id) => id !== user.id));
+  await interaction.reply({ content: `${user} retiré de la liste blanche.`, ephemeral: true });
+  return log(guild, { title: 'Liste blanche : retrait', description: `${user} (${user.tag}) retiré par ${interaction.user}` });
+}
 
 const TARGET_LABEL = { tous: 'tout le monde', humains: 'tous les membres humains', bots: 'tous les bots' };
 
@@ -145,6 +349,10 @@ async function handleRoleAll(interaction) {
       await interaction.editReply(`⏳ ${ok + fail}/${list.length} — ${role}…`).catch(() => {});
     }
   }
+  log(guild, {
+    title: '/roleall',
+    description: `${interaction.user} a donné ${role} à ${ok} membre(s) (${TARGET_LABEL[target]})${fail ? `, ${fail} échec(s)` : ''}.`,
+  });
   await interaction.editReply(
     `✅ ${role} ajouté à **${ok}** membre(s) (${TARGET_LABEL[target]})${fail ? ` · ❌ ${fail} échec(s)` : ''}.`,
   );
@@ -166,6 +374,7 @@ async function handleLock(interaction, lock) {
     return interaction.reply({ content: `Je n'ai pas la permission de modifier ${channel}.`, ephemeral: true });
   }
   await interaction.reply(lock ? `🔒 ${channel} est verrouillé.` : `🔓 ${channel} est déverrouillé.`);
+  log(interaction.guild, { title: lock ? 'Salon verrouillé' : 'Salon déverrouillé', description: `${channel} par ${interaction.user}` });
 }
 
 async function handleKick(interaction) {
@@ -184,6 +393,14 @@ async function handleKick(interaction) {
   const dmSent = await sendRejoinLink(interaction.guild, user, reason);
   kickedWithLink.add(`${interaction.guildId}:${user.id}`);
   await member.kick(`${reason ?? 'Sans raison'} — par ${interaction.user.tag}`);
+  antinuke.track(interaction.guild, interaction.user.id, AuditLogEvent.MemberKick, user.id);
+  log(interaction.guild, {
+    level: 'warn',
+    title: 'Membre expulsé',
+    description:
+      `${user} (${user.tag}) par ${interaction.user}\nRaison : ${reason ?? 'aucune'}\n` +
+      `Lien de retour : ${dmSent ? 'envoyé en MP' : 'MP impossible'}`,
+  });
   await interaction.editReply(
     `👢 ${user.tag} a été expulsé.${dmSent ? ' Lien de retour envoyé en MP.' : ' (MP impossible : ses messages privés sont fermés.)'}`,
   );
@@ -196,6 +413,13 @@ async function handleProtection(interaction) {
 
   if (action !== 'etat') store.set(interaction.guildId, key, action === 'on');
   if (key === 'antiraid' && action === 'off') antiraid.reset(interaction.guild);
+  if (action !== 'etat') {
+    log(interaction.guild, {
+      level: action === 'on' ? 'ok' : 'warn',
+      title: `${label} ${action === 'on' ? 'activé' : 'désactivé'}`,
+      description: `Par ${interaction.user}`,
+    });
+  }
   const on = store.get(interaction.guildId)[key];
 
   let text = `**${label}** : ${fmt(on)}\n-# ${desc}`;
@@ -216,6 +440,10 @@ async function handleSecurite(interaction) {
         value: desc,
       })),
     );
+  embed.addFields(
+    { name: '📋 Salon de logs', value: cfg.logChannelId ? `<#${cfg.logChannelId}>` : 'aucun (`/logs definir`)', inline: true },
+    { name: '🤝 Liste blanche', value: `${cfg.whitelist.length} membre(s) + le propriétaire`, inline: true },
+  );
   if (cfg.antiraid && antiraid.isInLockdown(interaction.guildId)) {
     embed.setFooter({ text: '⚠️ Mode raid en cours' });
   }
@@ -279,10 +507,15 @@ async function handle(interaction) {
   if (interaction.commandName === 'unlock') return handleLock(interaction, false);
   if (interaction.commandName === 'kick') return handleKick(interaction);
   if (interaction.commandName === 'giveaway') return giveaway.handleCommand(interaction);
+  if (interaction.commandName === 'logs') return handleLogs(interaction);
+  if (interaction.commandName === 'ban') return handleBan(interaction);
+  if (interaction.commandName === 'unban') return handleUnban(interaction);
+  if (interaction.commandName === 'whitelist') return handleWhitelist(interaction);
 }
 
 module.exports = {
   definitions: definitions.map((d) => (typeof d.toJSON === 'function' ? d.toJSON() : d)),
   handle,
+  handleUnbanAutocomplete,
   kickedWithLink,
 };

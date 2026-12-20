@@ -4,6 +4,7 @@
 // levés, webhooks supprimés…). Ses actions suivantes sont annulées à la volée.
 const { AuditLogEvent, PermissionFlagsBits } = require('discord.js');
 const store = require('../store');
+const { log } = require('../logger');
 
 const ACTION_LIMIT = 3;           // actions destructrices…
 const ACTION_WINDOW_MS = 15_000;  // …dans cette fenêtre = nuke
@@ -107,31 +108,77 @@ function isInstantThreat(entry) {
 const history = new Map(); // `${guildId}:${userId}` -> [entries]
 const flagged = new Map(); // `${guildId}:${userId}` -> timestamp de fin
 
-async function punish(guild, executorId) {
+const ACTION_NAMES = {
+  [AuditLogEvent.ChannelCreate]: 'création de salon',
+  [AuditLogEvent.ChannelDelete]: 'suppression de salon',
+  [AuditLogEvent.ChannelUpdate]: 'modification de salon',
+  [AuditLogEvent.RoleCreate]: 'création de rôle',
+  [AuditLogEvent.RoleDelete]: 'suppression de rôle',
+  [AuditLogEvent.RoleUpdate]: 'modification de rôle',
+  [AuditLogEvent.MemberBanAdd]: 'bannissement',
+  [AuditLogEvent.MemberKick]: 'expulsion',
+  [AuditLogEvent.MemberPrune]: 'purge de membres',
+  [AuditLogEvent.WebhookCreate]: 'création de webhook',
+  [AuditLogEvent.GuildUpdate]: 'modification du serveur',
+  [AuditLogEvent.BotAdd]: 'ajout de bot',
+};
+
+async function punish(guild, executorId, entries) {
   const member =
     guild.members.cache.get(executorId) ?? (await guild.members.fetch(executorId).catch(() => null));
   if (!member) return;
-  console.warn(`[anti-nuke] ${member.user.tag} neutralisé sur ${guild.name}`);
   const reason = 'Anti-nuke : tentative de destruction du serveur';
+  let sanction;
   if (member.user.bot) {
-    await quiet(member.ban({ reason }));
+    sanction = (await member.ban({ reason }).then(() => true, () => false)) ? 'banni' : 'ÉCHEC du bannissement';
   } else {
     // On retire les rôles (le compte a peut-être été piraté), sauf ceux gérés par Discord
-    await quiet(member.roles.set(member.roles.cache.filter((r) => r.managed), reason));
+    sanction = (await member.roles.set(member.roles.cache.filter((r) => r.managed), reason).then(() => true, () => false))
+      ? 'rôles retirés'
+      : 'ÉCHEC du retrait des rôles (mon rôle est-il assez haut ?)';
   }
+  const counts = {};
+  for (const e of entries) counts[ACTION_NAMES[e.action]] = (counts[ACTION_NAMES[e.action]] || 0) + 1;
+  log(guild, {
+    level: 'danger',
+    title: 'Tentative de nuke bloquée',
+    description: `${member} (${member.user.tag}, \`${member.id}\`) : **${sanction}**.`,
+    fields: [
+      {
+        name: 'Actions annulées',
+        value: Object.entries(counts).map(([n, c]) => `${c}× ${n}`).join('\n') || '—',
+      },
+      { name: 'Surveillance', value: 'Ses prochaines actions seront annulées pendant 10 min.' },
+    ],
+  });
 }
 
 async function onAuditLogEntry(entry, guild) {
-  if (!store.get(guild.id).antinuke || !(entry.action in REVERT)) return;
+  // Les actions du bot lui-même sont comptées au nom du modo via track()
+  if (entry.executorId === guild.client.user.id) return;
+  return handle(entry, guild, entry.executorId);
+}
 
-  const executorId = entry.executorId;
-  if (!executorId || executorId === guild.ownerId || executorId === guild.client.user.id) return;
+// Pour les commandes du bot (/ban, /kick) : l'action est faite par le bot mais
+// on la compte au nom du modérateur, sinon /ban contournerait l'anti-nuke.
+function track(guild, moderatorId, action, targetId) {
+  return handle({ action, targetId, changes: [], createdTimestamp: Date.now() }, guild, moderatorId);
+}
+
+async function handle(entry, guild, executorId) {
+  if (!store.get(guild.id).antinuke || !(entry.action in REVERT)) return;
+  if (!executorId || executorId === guild.client.user.id || store.isTrusted(guild, executorId)) return;
   // Ajout d'un bot : toujours suspect si l'ajout vient de quelqu'un sous surveillance
   const key = `${guild.id}:${executorId}`;
   const now = Date.now();
 
   // Déjà repéré : on annule tout de suite, sans attendre
   if ((flagged.get(key) || 0) > now) {
+    log(guild, {
+      level: 'warn',
+      title: 'Action annulée (membre sous surveillance anti-nuke)',
+      description: `<@${executorId}> : ${ACTION_NAMES[entry.action]}`,
+    });
     return REVERT[entry.action](entry, guild);
   }
 
@@ -146,7 +193,7 @@ async function onAuditLogEntry(entry, guild) {
   history.delete(key);
   flagged.set(key, now + FLAG_MS);
   // Neutralisation + annulation de toutes les actions en parallèle
-  await Promise.all([punish(guild, executorId), ...recent.map((e) => REVERT[e.action](e, guild))]);
+  await Promise.all([punish(guild, executorId, recent), ...recent.map((e) => REVERT[e.action](e, guild))]);
 }
 
-module.exports = { onAuditLogEntry };
+module.exports = { onAuditLogEntry, track };
