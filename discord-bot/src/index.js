@@ -7,6 +7,7 @@ const antilink = require('./modules/antilink');
 const perms = require('./perms');
 const welcome = require('./welcome');
 const activity = require('./activity');
+const reactionroles = require('./reactionroles');
 const giveaway = require('./giveaway');
 const { sendRejoinLink, kickedWithLink } = require('./invite');
 const { log } = require('./logger');
@@ -23,9 +24,11 @@ const client = new Client({
     GatewayIntentBits.GuildModeration,   // journal d'audit : anti-nuke, kicks
     GatewayIntentBits.GuildMessages,
     GatewayIntentBits.MessageContent,    // privilégié : anti-link, -perm
-    GatewayIntentBits.GuildVoiceStates,  // /stats (membres en vocal)
+    GatewayIntentBits.GuildVoiceStates,  // /stats, /u (temps en vocal)
+    GatewayIntentBits.GuildMessageReactions, // rôles par réaction
   ],
-  partials: [Partials.GuildMember],
+  // Partials : réagir sur un message envoyé avant le dernier redémarrage
+  partials: [Partials.GuildMember, Partials.Message, Partials.Reaction, Partials.User],
 });
 
 // Enregistre les commandes sur chaque serveur (disponibles immédiatement)
@@ -84,14 +87,18 @@ client.on(Events.MessageUpdate, (_old, msg) => {
 });
 
 client.on(Events.VoiceStateUpdate, activity.onVoiceStateUpdate);
+client.on(Events.MessageReactionAdd, (r, u) => reactionroles.onReactionAdd(r, u).catch(console.error));
+client.on(Events.MessageReactionRemove, (r, u) => reactionroles.onReactionRemove(r, u).catch(console.error));
 
 client.on(Events.InteractionCreate, async (interaction) => {
   try {
     if (interaction.isButton() && interaction.customId === giveaway.BUTTON_ID) {
       return await giveaway.handleButton(interaction);
     }
-    if (interaction.isAutocomplete() && interaction.commandName === 'unban') {
-      return await commands.handleUnbanAutocomplete(interaction);
+    if (interaction.isAutocomplete()) {
+      if (interaction.commandName === 'unban') return await commands.handleUnbanAutocomplete(interaction);
+      if (interaction.commandName === 'rolesreaction') return await reactionroles.autocomplete(interaction);
+      return;
     }
     if (interaction.isChatInputCommand()) await commands.handle(interaction);
   } catch (err) {

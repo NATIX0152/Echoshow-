@@ -46,6 +46,15 @@ Quand un modo expulse quelqu'un sans passer par `/kick`, le bot tente aussi de l
 
 Pas d'annonce pendant un raid.
 
+### Rôles par réaction
+| Commande | Rôle |
+|---|---|
+| `/rolesreaction creer titre [description] [salon] [couleur] [unique]` | Crée le message. `unique:True` = un seul rôle à la fois (ex. couleurs) |
+| `/rolesreaction ajouter message_id role emoji [description]` | Ajoute un rôle avec son emoji et sa description (le message se met à jour) |
+| `/rolesreaction retirer message_id role` · `modifier` · `liste` | Gestion (l'ID du message est proposé en tapant) |
+
+Les membres cliquent sur l'emoji pour avoir le rôle et retirent leur réaction pour l'enlever. Par sécurité, un rôle avec des permissions de modération ou d'administration ne peut pas être mis en libre-service. Max 20 rôles par message.
+
 ### Infos & giveaways
 | Commande | Rôle |
 |---|---|
