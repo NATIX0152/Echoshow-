@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Écran Echo Show - Noël</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+@keyframes flocon { 0% { transform: translateY(-30px); opacity: 0; } 10% { opacity: .9; } 100% { transform: translateY(820px) translateX(20px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .flocon { animation: none !important; display: none; } }
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+body { background: #0B2A1F; color: #FFF8F0; transition: background .3s; }
+#ecran { position: relative; overflow: hidden; min-height: 100vh; padding: 28px 36px; display: flex; flex-direction: column; gap: 22px; }
+.flocon { position: absolute; top: 0; color: #fff; pointer-events: none; animation: flocon 9s linear infinite; }
+.haut { position: relative; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
+#heure { font-size: 96px; font-weight: 500; line-height: 1; letter-spacing: -2px; margin: 0; }
+#date { font-size: 22px; color: #F2D6A2; margin: 8px 0 0; text-transform: capitalize; }
+.carte { background: #14402F; border: 1px solid #2E6B52; border-radius: 18px; padding: 16px 22px; display: flex; align-items: center; gap: 14px; }
+.carte .ico { font-size: 40px; color: #BFE3FF; }
+#temp { font-size: 40px; font-weight: 500; line-height: 1; margin: 0; }
+#meteo-txt { font-size: 16px; color: #BFD8C8; margin: 6px 0 0; }
+.compte { position: relative; background: #B3262E; border-radius: 18px; padding: 22px 28px; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.compte small { font-size: 16px; color: #FFE3C4; }
+#compte-txt { font-size: 40px; font-weight: 500; margin: 4px 0 0; }
+.compte .ico { font-size: 56px; color: #F2D6A2; }
+.titre-liens { position: relative; font-size: 15px; color: #F2D6A2; letter-spacing: 1px; margin: 0; }
+#grille { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.lien { border-radius: 18px; padding: 24px; display: flex; align-items: center; gap: 16px; text-decoration: none; color: #fff; font-size: 24px; font-weight: 500; min-width: 0; }
+.lien i { font-size: 40px; flex-shrink: 0; }
+.lien span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lien:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid #F2D6A2; outline-offset: 3px; }
+.bas { position: relative; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: auto; }
+.bas button { background: rgba(255,255,255,.12); color: #FFF8F0; border: 1px solid rgba(255,255,255,.25); border-radius: 12px; padding: 10px 16px; font-size: 16px; cursor: pointer; }
+.pastille { width: 34px; height: 34px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; padding: 0; }
+#editeur { position: relative; display: none; background: rgba(0,0,0,.25); border-radius: 18px; padding: 18px; flex-direction: column; gap: 10px; }
+#editeur.ouvert { display: flex; }
+.ligne { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ligne input { flex: 1; min-width: 140px; padding: 10px 12px; border-radius: 10px; border: 1px solid #2E6B52; background: #0B2A1F; color: #FFF8F0; font-size: 16px; }
+.ligne input.nom { flex: 0 0 160px; }
+.ligne button { background: #7A1F24; color: #fff; border: 0; border-radius: 10px; padding: 10px 14px; font-size: 15px; cursor: pointer; }
+#ajout-msg { font-size: 14px; color: #FFB3B3; min-height: 18px; margin: 0; }
+</style>
+</head>
+<body>
+<div id="ecran">
+  <i class="flocon fa-solid fa-snowflake" style="left:4%;font-size:18px;animation-delay:0s" aria-hidden="true"></i>
+  <i class="flocon fa-solid fa-snowflake" style="left:14%;font-size:12px;animation-delay:1.5s;animation-duration:11s" aria-hidden="true"></i>
+  <i class="flocon fa-solid fa-snowflake" style="left:25%;font-size:22px;animation-delay:3s" aria-hidden="true"></i>
+  <i class="flocon fa-solid fa-snowflake" style="left:37%;font-size:14px;animation-delay:.8s;animation-duration:10s" aria-hidden="true"></i>
+  <i class="flocon fa-solid fa-snowflake" style="left:49%;font-size:16px;animation-delay:4.2s" aria-hidden="true"></i>
+  <i class="flocon fa-solid fa-snowflake" style="left:60%;font-size:20px;animation-delay:2s;animation-duration:12s" aria-hidden="true"></i>
+  <i class="flocon fa-solid fa-snowflake" style="left:72%;font-size:12px;animation-delay:5s" aria-hidden="true"></i>
+  <i class="flocon fa-solid fa-snowflake" style="left:84%;font-size:18px;animation-delay:1s;animation-duration:10s" aria-hidden="true"></i>
+  <i class="flocon fa-solid fa-snowflake" style="left:93%;font-size:14px;animation-delay:6s" aria-hidden="true"></i>
+
+  <div class="haut">
+    <div>
+      <p id="heure" aria-live="off">--:--</p>
+      <p id="date"></p>
+    </div>
+    <div class="carte" aria-live="polite">
+      <i id="meteo-ico" class="ico fa-solid fa-cloud" aria-hidden="true"></i>
+      <div>
+        <p id="temp">-- °C</p>
+        <p id="meteo-txt">Chargement de la météo</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="compte">
+    <div>
+      <small>Compte à rebours</small>
+      <p id="compte-txt">...</p>
+    </div>
+    <i class="ico fa-solid fa-gift" aria-hidden="true"></i>
+  </div>
+
+  <p class="titre-liens">MES RÉSEAUX</p>
+  <div id="grille"></div>
+
+  <div class="bas">
+    <button id="btn-modifier" type="button" aria-expanded="false" aria-controls="editeur">Modifier les liens</button>
+    <span style="font-size:14px;color:#BFD8C8">Fond :</span>
+    <button class="pastille" data-color="#0B2A1F" style="background:#0B2A1F" aria-label="Vert sapin" type="button"></button>
+    <button class="pastille" data-color="#1A1A2E" style="background:#1A1A2E" aria-label="Bleu nuit" type="button"></button>
+    <button class="pastille" data-color="#4A0E0E" style="background:#4A0E0E" aria-label="Bordeaux" type="button"></button>
+    <button class="pastille" data-color="#2B2B2B" style="background:#2B2B2B" aria-label="Gris anthracite" type="button"></button>
+    <button class="pastille" data-color="#F5EBDD" style="background:#F5EBDD" aria-label="Crème" type="button"></button>
+  </div>
+
+  <div id="editeur">
+    <div id="liste-editeur" style="display:flex;flex-direction:column;gap:10px"></div>
+    <button id="btn-ajouter" type="button" style="align-self:flex-start;background:#1E6B47;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:16px;cursor:pointer">Ajouter un lien</button>
+    <p id="ajout-msg" aria-live="polite"></p>
+  </div>
+</div>
+
+<script>
+(function () {
+  var liensDefaut = [
+    { nom: 'Twitch', url: 'https://www.twitch.tv/natix0152', couleur: '#6441A5', texte: '#fff' },
+    { nom: 'YouTube', url: 'https://www.youtube.com/', couleur: '#CC0000', texte: '#fff' },
+    { nom: 'TikTok', url: 'https://www.tiktok.com/fr/', couleur: '#1E1E1E', texte: '#fff' },
+    { nom: 'Kick', url: 'https://kick.com/', couleur: '#53FC18', texte: '#0B2A1F' }
+  ];
+  var VILLE = 'Vendeville';
+  var LAT = 50.5044, LON = 3.1;
+
+  function charger(cle, defaut) {
+    try { var v = localStorage.getItem('echo-' + cle); return v ? JSON.parse(v) : defaut; } catch (e) { return defaut; }
+  }
+  function sauver(cle, val) {
+    try { localStorage.setItem('echo-' + cle, JSON.stringify(val)); } catch (e) {}
+  }
+  var liens = charger('liens', liensDefaut);
+  var fond = charger('fond', '#0B2A1F');
+
+  function icone(nom) {
+    var n = (nom || '').toLowerCase();
+    if (n.indexOf('twitch') >= 0) return 'fa-brands fa-twitch';
+    if (n.indexOf('youtube') >= 0) return 'fa-brands fa-youtube';
+    if (n.indexOf('tiktok') >= 0) return 'fa-brands fa-tiktok';
+    if (n.indexOf('kick') >= 0) return 'fa-solid fa-play';
+    if (n.indexOf('insta') >= 0) return 'fa-brands fa-instagram';
+    if (n.indexOf('twitter') >= 0 || n === 'x') return 'fa-brands fa-x-twitter';
+    return 'fa-solid fa-link';
+  }
+  function urlSure(u) { return /^https?:\/\//i.test(u || '') ? u : ''; }
+
+  function dessinerGrille() {
+    var g = document.getElementById('grille');
+    g.innerHTML = '';
+    liens.forEach(function (l) {
+      var a = document.createElement('a');
+      a.className = 'lien';
+      a.style.background = l.couleur;
+      a.style.color = l.texte || '#fff';
+      var href = urlSure(l.url);
+      if (href) a.setAttribute('href', href); else a.setAttribute('aria-disabled', 'true');
+      var i = document.createElement('i');
+      i.className = icone(l.nom);
+      i.setAttribute('aria-hidden', 'true');
+      var s = document.createElement('span');
+      s.textContent = l.nom || 'Lien';
+      a.appendChild(i); a.appendChild(s);
+      g.appendChild(a);
+    });
+  }
+
+  function dessinerEditeur() {
+    var box = document.getElementById('liste-editeur');
+    box.innerHTML = '';
+    liens.forEach(function (l, idx) {
+      var ligne = document.createElement('div');
+      ligne.className = 'ligne';
+      var nom = document.createElement('input');
+      nom.className = 'nom'; nom.type = 'text'; nom.value = l.nom; nom.setAttribute('aria-label', 'Nom du lien ' + (idx + 1));
+      var url = document.createElement('input');
+      url.type = 'text'; url.value = l.url; url.placeholder = 'https://...'; url.setAttribute('aria-label', 'Adresse du lien ' + (idx + 1));
+      var sup = document.createElement('button');
+      sup.type = 'button'; sup.textContent = 'Supprimer'; sup.setAttribute('aria-label', 'Supprimer ' + l.nom);
+      nom.addEventListener('input', function () { l.nom = nom.value; sauver('liens', liens); dessinerGrille(); });
+      url.addEventListener('input', function () { l.url = url.value.trim(); sauver('liens', liens); dessinerGrille(); });
+      sup.addEventListener('click', function () { liens.splice(idx, 1); sauver('liens', liens); dessinerEditeur(); dessinerGrille(); });
+      ligne.appendChild(nom); ligne.appendChild(url); ligne.appendChild(sup);
+      box.appendChild(ligne);
+    });
+  }
+
+  document.getElementById('btn-ajouter').addEventListener('click', function () {
+    var msg = document.getElementById('ajout-msg');
+    if (liens.length >= 8) { msg.textContent = 'Maximum 8 liens.'; return; }
+    liens.push({ nom: 'Nouveau lien', url: '', couleur: '#3A5A4A', texte: '#fff' });
+    msg.textContent = '';
+    sauver('liens', liens); dessinerEditeur(); dessinerGrille();
+  });
+
+  var btnModifier = document.getElementById('btn-modifier');
+  btnModifier.addEventListener('click', function () {
+    var ouvert = document.getElementById('editeur').classList.toggle('ouvert');
+    btnModifier.setAttribute('aria-expanded', ouvert ? 'true' : 'false');
+    btnModifier.textContent = ouvert ? 'Fermer' : 'Modifier les liens';
+  });
+
+  function appliquerFond(c) {
+    fond = c;
+    document.body.style.background = c;
+    document.getElementById('ecran').style.background = c;
+    document.querySelectorAll('.pastille').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-color') === c ? 'true' : 'false');
+    });
+    sauver('fond', c);
+  }
+  document.querySelectorAll('.pastille').forEach(function (b) {
+    b.addEventListener('click', function () { appliquerFond(b.getAttribute('data-color')); });
+  });
+
+  function majCompte(now) {
+    var p = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Europe/Paris' }).format(now).split('-');
+    var aujourdhui = Date.UTC(+p[0], +p[1] - 1, +p[2]);
+    var annee = +p[0];
+    var noel = Date.UTC(annee, 11, 25);
+    if (aujourdhui > noel) noel = Date.UTC(annee + 1, 11, 25);
+    var jours = Math.round((noel - aujourdhui) / 86400000);
+    var txt;
+    if (jours === 0) txt = 'Joyeux Noël !';
+    else if (jours === 1) txt = 'Plus qu’un jour avant Noël';
+    else txt = 'Plus que ' + jours + ' jours avant Noël';
+    document.getElementById('compte-txt').textContent = txt;
+  }
+
+  function tickHeure() {
+    var now = new Date();
+    document.getElementById('heure').textContent = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).format(now);
+    document.getElementById('date').textContent = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }).format(now);
+    majCompte(now);
+  }
+
+  var codes = [
+    { c: [0], t: 'Ciel dégagé', i: 'fa-solid fa-sun' },
+    { c: [1, 2, 3], t: 'Nuageux', i: 'fa-solid fa-cloud' },
+    { c: [45, 48], t: 'Brouillard', i: 'fa-solid fa-smog' },
+    { c: [51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82], t: 'Pluie', i: 'fa-solid fa-cloud-showers-heavy' },
+    { c: [71, 73, 75, 77, 85, 86], t: 'Neige', i: 'fa-solid fa-snowflake' },
+    { c: [95, 96, 99], t: 'Orage', i: 'fa-solid fa-bolt' }
+  ];
+  function meteoInfo(code) {
+    for (var k = 0; k < codes.length; k++) if (codes[k].c.indexOf(code) >= 0) return codes[k];
+    return { t: 'Temps variable', i: 'fa-solid fa-cloud' };
+  }
+
+  function chargerMeteo() {
+    fetch('https://api.open-meteo.com/v1/forecast?latitude=' + LAT + '&longitude=' + LON + '&current=temperature_2m,weather_code&timezone=Europe%2FParis')
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        var c = d.current;
+        var info = meteoInfo(c.weather_code);
+        document.getElementById('temp').textContent = Math.round(c.temperature_2m) + ' °C';
+        document.getElementById('meteo-txt').textContent = info.t + ', ' + VILLE;
+        document.getElementById('meteo-ico').className = 'ico ' + info.i;
+      })
+      .catch(function () {
+        document.getElementById('meteo-txt').textContent = 'Météo indisponible';
+      });
+  }
+
+  appliquerFond(fond);
+  dessinerEditeur();
+  dessinerGrille();
+  tickHeure();
+  setInterval(tickHeure, 1000);
+  chargerMeteo();
+  setInterval(chargerMeteo, 15 * 60 * 1000);
+})();
+</script>
+</body>
+</html>
