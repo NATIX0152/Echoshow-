@@ -16,6 +16,7 @@ const welcome = require('./welcome');
 const activity = require('./activity');
 const reactionroles = require('./reactionroles');
 const tickets = require('./tickets');
+const invites = require('./invites');
 const levels = require('./levels');
 const giveaway = require('./giveaway');
 const { sendRejoinLink, kickedWithLink } = require('./invite');
@@ -35,6 +36,7 @@ const client = new Client({
     GatewayIntentBits.MessageContent,    // privilégié : anti-link, -perm
     GatewayIntentBits.GuildVoiceStates,  // /stats, /u (temps en vocal)
     GatewayIntentBits.GuildMessageReactions, // rôles par réaction
+    GatewayIntentBits.GuildInvites,      // suivi des invitations
   ],
   // Partials : réagir sur un message envoyé avant le dernier redémarrage
   partials: [Partials.GuildMember, Partials.Message, Partials.Reaction, Partials.User],
@@ -71,16 +73,24 @@ client.once(Events.ClientReady, async (c) => {
   giveaway.restore(c);
   activity.start(c);
   levels.startVoiceXp(c);
+  invites.start(c).catch(console.error);
   await Promise.all(c.guilds.cache.map(registerCommands));
 });
 
-client.on(Events.GuildCreate, registerCommands);
+client.on(Events.GuildCreate, (guild) => {
+  registerCommands(guild);
+  invites.refresh(guild).catch(() => {});
+});
+client.on(Events.InviteCreate, (invite) => invites.onInviteCreate(invite));
+client.on(Events.InviteDelete, (invite) => invites.onInviteDelete(invite));
 client.on(Events.GuildMemberAdd, async (member) => {
+  invites.onMemberJoin(member).catch(console.error);
   await antiraid.onMemberJoin(member).catch(console.error);
   // Pas de message de bienvenue pendant un raid (ils sont expulsés)
   if (!antiraid.isInLockdown(member.guild.id)) welcome.send(member, 'arrivee').catch(console.error);
 });
 client.on(Events.GuildMemberRemove, (member) => {
+  invites.onMemberLeave(member);
   if (!antiraid.isInLockdown(member.guild.id)) welcome.send(member, 'depart').catch(console.error);
 });
 
@@ -190,6 +200,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
     activity.flush();
     levels.flush();
+    invites._flush();
     process.exit(0);
   });
 }

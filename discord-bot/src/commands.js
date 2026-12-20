@@ -12,6 +12,7 @@ const welcome = require('./welcome');
 const activity = require('./activity');
 const reactionroles = require('./reactionroles');
 const tickets = require('./tickets');
+const invites = require('./invites');
 const levels = require('./levels');
 const economy = require('./economy');
 const ui = require('./ui');
@@ -199,13 +200,14 @@ const definitions = [
   ...activity.definitions,
   ...reactionroles.definitions,
   ...tickets.definitions,
+  ...invites.definitions,
   ...levels.definitions,
   ...economy.definitions,
   ui.helpDefinition,
   giveaway.definition,
   new SlashCommandBuilder()
     .setName('logs')
-    .setDescription('Salons de logs : général, giveaways, chat, sanctions, sécurité, tickets, rôles')
+    .setDescription('Salons de logs : général, giveaways, chat, sanctions, sécurité, tickets, invitations, rôles')
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
     .setDMPermission(false)
     .addSubcommand((s) => s.setName('creer').setDescription('Créer automatiquement les salons de logs (seulement ceux qui manquent)'))
@@ -974,6 +976,7 @@ async function handle(interaction) {
   if (activity.handles(interaction.commandName)) return activity.handle(interaction);
   if (reactionroles.handles(interaction.commandName)) return reactionroles.handle(interaction);
   if (tickets.handles(interaction.commandName)) return tickets.handle(interaction);
+  if (invites.handles(interaction.commandName)) return invites.handle(interaction);
   if (levels.handles(interaction.commandName)) return levels.handle(interaction);
   if (economy.handles(interaction.commandName)) return economy.handle(interaction);
   if (interaction.commandName === 'help') return ui.handleHelp(interaction, module.exports.definitions);

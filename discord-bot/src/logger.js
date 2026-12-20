@@ -13,6 +13,7 @@ const TYPES = {
   sanctions: { label: 'Sanctions', emoji: '🔨', channel: 'logs-sanctions', desc: 'bans, kicks, mutes, avertissements' },
   securite: { label: 'Sécurité', emoji: '🛡️', channel: 'logs-sécurité', desc: 'raids, tentatives de nuke, protections' },
   tickets: { label: 'Tickets', emoji: '🎫', channel: 'logs-tickets', desc: 'ouvertures, prises en charge, fermetures et conversations' },
+  invitations: { label: 'Invitations', emoji: '📨', channel: 'logs-invitations', desc: 'invitations créées, utilisées, supprimées' },
   roles: { label: 'Rôles', emoji: '🎖️', channel: 'logs-rôles', desc: 'rank, derank, roleall' },
 };
 

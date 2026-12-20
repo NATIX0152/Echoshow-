@@ -67,7 +67,7 @@ const CATEGORIES = [
   { id: 'niveaux', emoji: '📈', name: 'Niveaux', desc: 'XP, rang, récompenses', commands: ['rang', 'niveaux'] },
   { id: 'economie', emoji: '💰', name: 'Économie', desc: 'Argent, jeux, boutique',
     commands: ['solde', 'daily', 'travail', 'payer', 'banque', 'voler', 'pileouface', 'machine', 'boutique', 'richesse', 'eco'] },
-  { id: 'infos', emoji: '📊', name: 'Infos', desc: 'Statistiques et activité', commands: ['stats', 'u', 'classement', 'help'] },
+  { id: 'infos', emoji: '📊', name: 'Infos', desc: 'Statistiques et activité', commands: ['stats', 'u', 'invite', 'classement', 'help'] },
 ];
 
 const helpDefinition = new SlashCommandBuilder()
