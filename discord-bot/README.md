@@ -65,6 +65,19 @@ Les membres cliquent sur l'emoji pour avoir le rôle et retirent leur réaction 
 
 Le membre clique sur le bouton, explique sa demande dans un formulaire, et un salon privé `ticket-0001-pseudo` est créé (visible par lui, le staff et le bot ; staff mentionné). Un ticket ouvert à la fois par membre. Boutons « Prendre en charge » (staff) et « Fermer » (avec confirmation). À la fermeture, la transcription complète (.txt) est envoyée au salon des transcriptions et en MP à l'auteur, puis le salon est supprimé.
 
+### Niveaux & XP
+| Commande | Rôle |
+|---|---|
+| `/rang [membre]` | Carte de rang en image : niveau, rang, barre de progression |
+| `/niveaux classement` · `/niveaux etat` | Top 10 · configuration |
+| `/niveaux activer` / `desactiver` | On/off (désactivé par défaut) |
+| `/niveaux annonces [salon] [message]` | Où annoncer les passages de niveau (vide = là où le membre écrit). Message : `{membre}`, `{pseudo}`, `{niveau}` |
+| `/niveaux recompense niveau [role]` | Rôle donné en atteignant un niveau (vide = retirer). Donné aussi tout de suite à ceux qui l'ont déjà atteint |
+| `/niveaux ignorer salon` | Pas d'XP dans ce salon/catégorie (re-taper pour annuler) |
+| `/niveaux couleur hex` · `/niveaux xp membre [ajouter] [niveau]` · `/niveaux reset [membre]` | Couleur de la carte · ajuster l'XP · remise à zéro (tout le serveur : propriétaire seulement) |
+
+Gains : 15 à 25 XP par message, au plus 1 message compté par minute (le spam ne sert à rien) ; 10 XP par minute en vocal si on est au moins 2 humains, hors salon AFK et sans être en sourdine casque. Niveau n → n+1 : 5n² + 50n + 100 XP. Les rôles de récompense ne peuvent pas avoir de permissions de modération.
+
 ### Infos & giveaways
 | Commande | Rôle |
 |---|---|

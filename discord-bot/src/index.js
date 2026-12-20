@@ -9,6 +9,7 @@ const welcome = require('./welcome');
 const activity = require('./activity');
 const reactionroles = require('./reactionroles');
 const tickets = require('./tickets');
+const levels = require('./levels');
 const giveaway = require('./giveaway');
 const { sendRejoinLink, kickedWithLink } = require('./invite');
 const { log } = require('./logger');
@@ -43,6 +44,7 @@ client.once(Events.ClientReady, async (c) => {
   console.log(`Connecté en tant que ${c.user.tag} sur ${c.guilds.cache.size} serveur(s)`);
   giveaway.restore(c);
   activity.start(c);
+  levels.startVoiceXp(c);
   await Promise.all(c.guilds.cache.map(registerCommands));
 });
 
@@ -82,6 +84,7 @@ client.on(Events.MessageCreate, (msg) => {
   antilink.onMessage(msg).catch(console.error);
   perms.onMessage(msg).catch(console.error);
   activity.onMessage(msg);
+  levels.onMessage(msg);
 });
 client.on(Events.MessageUpdate, (_old, msg) => {
   if (!msg.partial) antilink.onMessage(msg).catch(console.error);
@@ -119,6 +122,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
     activity.flush();
+    levels.flush();
     process.exit(0);
   });
 }
