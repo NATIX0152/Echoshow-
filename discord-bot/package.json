@@ -1,0 +1,17 @@
+{
+  "name": "discord-bot-securite",
+  "version": "1.0.0",
+  "description": "Bot Discord de protection : anti-raid, anti-nuke, anti-link",
+  "main": "src/index.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "discord.js": "^14.16.3",
+    "dotenv": "^16.4.5"
+  }
+}
