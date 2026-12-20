@@ -5,6 +5,7 @@ const antiraid = require('./modules/antiraid');
 const antinuke = require('./modules/antinuke');
 const antilink = require('./modules/antilink');
 const perms = require('./perms');
+const welcome = require('./welcome');
 const giveaway = require('./giveaway');
 const { sendRejoinLink, kickedWithLink } = require('./invite');
 const { log } = require('./logger');
@@ -40,7 +41,14 @@ client.once(Events.ClientReady, async (c) => {
 });
 
 client.on(Events.GuildCreate, registerCommands);
-client.on(Events.GuildMemberAdd, (m) => antiraid.onMemberJoin(m).catch(console.error));
+client.on(Events.GuildMemberAdd, async (member) => {
+  await antiraid.onMemberJoin(member).catch(console.error);
+  // Pas de message de bienvenue pendant un raid (ils sont expulsés)
+  if (!antiraid.isInLockdown(member.guild.id)) welcome.send(member, 'arrivee').catch(console.error);
+});
+client.on(Events.GuildMemberRemove, (member) => {
+  if (!antiraid.isInLockdown(member.guild.id)) welcome.send(member, 'depart').catch(console.error);
+});
 
 client.on(Events.GuildAuditLogEntryCreate, async (entry, guild) => {
   antinuke.onAuditLogEntry(entry, guild).catch(console.error);

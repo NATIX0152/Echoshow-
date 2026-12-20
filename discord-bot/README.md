@@ -32,6 +32,20 @@ Quand un modo expulse quelqu'un sans passer par `/kick`, le bot tente aussi de l
 
 `/ban` et `/kick` comptent pour l'anti-nuke au nom du modo qui les lance : un modo qui enchaîne 3 bans en 15 s est neutralisé et ses bans sont annulés, même s'il passe par le bot.
 
+### Arrivées & départs
+`/bienvenue …` et `/depart …` (mêmes sous-commandes) :
+| Sous-commande | Rôle |
+|---|---|
+| `salon` | Salon d'annonce (active automatiquement) |
+| `message texte` | Message envoyé. Variables : `{membre}` (mention), `{pseudo}`, `{nom}`, `{serveur}`, `{compte}` (nombre de membres), `\n` |
+| `fond image` ou `fond lien` · `fond retirer:True` | Arrière-plan de la carte image (gardé en local, les liens Discord expirent) |
+| `texte-image titre sous-titre` | Texte écrit sur l'image (variables acceptées) |
+| `couleur hex` | Couleur de l'anneau autour de l'avatar |
+| `image activer` | Envoyer ou non la carte image |
+| `test` · `etat` · `activer` · `desactiver` | Aperçu avec toi comme exemple, configuration, on/off |
+
+Pas d'annonce pendant un raid.
+
 ### Infos & giveaways
 | Commande | Rôle |
 |---|---|
