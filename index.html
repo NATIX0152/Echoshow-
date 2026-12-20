@@ -41,6 +41,10 @@ body { background: #0B2A1F; transition: background .3s; }
 .carte .ico { font-size: clamp(28px, 5vh, 52px); color: var(--ico-meteo); }
 #temp { font-size: clamp(26px, 5vh, 52px); font-weight: 500; line-height: 1; margin: 0; }
 #meteo-txt { font-size: clamp(13px, 2vh, 20px); color: var(--txt-doux); margin: 6px 0 0; }
+#demain { font-size: clamp(13px, 2vh, 20px); color: var(--txt); margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--bord); display: none; align-items: center; gap: 8px; }
+#demain.ok { display: flex; }
+#demain i { color: var(--ico-meteo); }
+#demain .doux { color: var(--txt-doux); }
 .compte { position: relative; background: #B3262E; color: #FFF8F0; border-radius: 18px; padding: clamp(10px, 2.6vh, 26px) clamp(16px, 2.4vw, 32px); display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
 .compte small { font-size: clamp(13px, 2vh, 20px); color: #FFE3C4; }
 #compte-txt { font-size: clamp(22px, 5vh, 52px); font-weight: 500; margin: 4px 0 0; font-variant-numeric: tabular-nums; }
@@ -99,6 +103,7 @@ body { background: #0B2A1F; transition: background .3s; }
       <div>
         <p id="temp">-- °C</p>
         <p id="meteo-txt">Chargement de la météo</p>
+        <p id="demain"><span class="doux">Demain</span> <i id="demain-ico" class="fa-solid fa-cloud" aria-hidden="true"></i> <span id="demain-txt"></span></p>
       </div>
     </div>
   </div>
@@ -331,7 +336,7 @@ body { background: #0B2A1F; transition: background .3s; }
   }
 
   function chargerMeteo() {
-    fetch('https://api.open-meteo.com/v1/forecast?latitude=' + LAT + '&longitude=' + LON + '&current=temperature_2m,weather_code&timezone=Europe%2FParis')
+    fetch('https://api.open-meteo.com/v1/forecast?latitude=' + LAT + '&longitude=' + LON + '&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=2&timezone=Europe%2FParis')
       .then(function (r) { return r.json(); })
       .then(function (d) {
         var c = d.current;
@@ -339,6 +344,13 @@ body { background: #0B2A1F; transition: background .3s; }
         document.getElementById('temp').textContent = Math.round(c.temperature_2m) + ' °C';
         document.getElementById('meteo-txt').textContent = info.t + ', ' + VILLE;
         document.getElementById('meteo-ico').className = 'ico ' + info.i;
+        var dj = d.daily;
+        if (dj && dj.weather_code && dj.weather_code.length > 1) {
+          var dem = meteoInfo(dj.weather_code[1]);
+          document.getElementById('demain-ico').className = dem.i;
+          document.getElementById('demain-txt').textContent = dem.t + ', ' + Math.round(dj.temperature_2m_min[1]) + '° / ' + Math.round(dj.temperature_2m_max[1]) + '°';
+          document.getElementById('demain').classList.add('ok');
+        }
       })
       .catch(function () {
         document.getElementById('meteo-txt').textContent = 'Météo indisponible';
