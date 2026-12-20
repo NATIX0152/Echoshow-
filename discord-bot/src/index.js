@@ -127,6 +127,23 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
   });
 }
 
-process.on('unhandledRejection', (err) => console.error('Erreur non gérée :', err));
+process.on('unhandledRejection', (err) => {
+  if (/disallowed intents/i.test(err?.message ?? '')) return; // géré par login() ci-dessous
+  console.error('Erreur non gérée :', err);
+});
 
-client.login(process.env.DISCORD_TOKEN);
+client.login(process.env.DISCORD_TOKEN).catch((err) => {
+  if (/disallowed intents/i.test(err.message)) {
+    console.error(
+      '\n❌ Discord refuse la connexion : il faut activer 2 options sur le portail développeur.\n' +
+        '   https://discord.com/developers/applications → ton application → Bot → Privileged Gateway Intents\n' +
+        '   ✔ SERVER MEMBERS INTENT\n   ✔ MESSAGE CONTENT INTENT\n' +
+        '   Enregistre, puis relance le bot.\n',
+    );
+  } else if (/token/i.test(err.code ?? '') || /token/i.test(err.message)) {
+    console.error('\n❌ Token invalide : vérifie DISCORD_TOKEN dans le fichier .env (Bot → Reset Token sur le portail).\n');
+  } else {
+    console.error('\n❌ Connexion impossible :', err.message, '\n');
+  }
+  process.exit(1);
+});
