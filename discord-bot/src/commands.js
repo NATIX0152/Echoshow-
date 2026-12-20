@@ -10,6 +10,7 @@ const { sendRejoinLink } = require('./invite');
 const giveaway = require('./giveaway');
 const { log } = require('./logger');
 const antinuke = require('./modules/antinuke');
+const antilink = require('./modules/antilink');
 const { AuditLogEvent } = require('discord.js');
 
 // Expulsions faites par /kick (le lien est déjà parti, inutile de le renvoyer)
@@ -120,6 +121,18 @@ const definitions = [
     )
     .addStringOption((o) => o.setName('raison').setDescription('Raison'))
     .addBooleanOption((o) => o.setName('envoyer_lien').setDescription('Lui envoyer un lien pour revenir en MP (défaut : oui)')),
+  new SlashCommandBuilder()
+    .setName('say')
+    .setDescription('Faire parler le bot')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)
+    .setDMPermission(false)
+    .addStringOption((o) =>
+      o.setName('message').setDescription('Ce que le bot doit dire (\\n pour un retour à la ligne)').setRequired(true).setMaxLength(2000),
+    )
+    .addChannelOption((o) =>
+      o.setName('salon').setDescription('Salon (défaut : celui-ci)')
+        .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildVoice),
+    ),
   giveaway.definition,
   new SlashCommandBuilder()
     .setName('logs')
@@ -236,6 +249,38 @@ async function handleUnbanAutocomplete(interaction) {
     .slice(0, 25)
     .map((b) => ({ name: `${b.user.tag} (${b.user.id})`.slice(0, 100), value: b.user.id }));
   await interaction.respond(choices).catch(() => {});
+}
+
+async function handleSay(interaction) {
+  const channel = interaction.options.getChannel('salon') ?? interaction.channel;
+  const content = interaction.options.getString('message', true).replace(/\\n/g, '\n');
+  const member = interaction.member;
+
+  // Le bot n'est pas soumis à l'anti-link : on vérifie donc pour la personne
+  if (
+    store.get(interaction.guildId).antilink &&
+    !member.permissions.has(PermissionFlagsBits.ManageMessages) &&
+    !store.isTrusted(interaction.guild, interaction.user.id) &&
+    antilink.hasLink({ content, embeds: [] })
+  ) {
+    return interaction.reply({ content: 'Les liens ne sont pas autorisés (anti-link activé).', ephemeral: true });
+  }
+  if (!channel.permissionsFor(member)?.has(PermissionFlagsBits.SendMessages)) {
+    return interaction.reply({ content: `Tu ne peux pas écrire dans ${channel}.`, ephemeral: true });
+  }
+
+  // @everyone / @here / rôles seulement si la personne en a le droit elle-même
+  const canPing = member.permissions.has(PermissionFlagsBits.MentionEveryone);
+  const sent = await channel
+    .send({ content, allowedMentions: canPing ? { parse: ['users', 'roles', 'everyone'] } : { parse: ['users'] } })
+    .catch(() => null);
+  if (!sent) return interaction.reply({ content: `Je ne peux pas écrire dans ${channel}.`, ephemeral: true });
+
+  await interaction.reply({ content: `✅ Message envoyé dans ${channel}.`, ephemeral: true });
+  log(interaction.guild, {
+    title: '/say',
+    description: `${interaction.user} dans ${channel} ([voir](${sent.url}))\n\`\`\`${content.slice(0, 1000).replace(/`/g, "'")}\`\`\``,
+  });
 }
 
 async function handleLogs(interaction) {
@@ -509,6 +554,7 @@ async function handle(interaction) {
   if (interaction.commandName === 'giveaway') return giveaway.handleCommand(interaction);
   if (interaction.commandName === 'logs') return handleLogs(interaction);
   if (interaction.commandName === 'ban') return handleBan(interaction);
+  if (interaction.commandName === 'say') return handleSay(interaction);
   if (interaction.commandName === 'unban') return handleUnban(interaction);
   if (interaction.commandName === 'whitelist') return handleWhitelist(interaction);
 }

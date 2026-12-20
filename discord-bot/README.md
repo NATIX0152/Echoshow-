@@ -20,6 +20,7 @@
 | `/unban utilisateur [raison] [envoyer_lien]` | Débannit (liste des bannis proposée en tapant) et tente d'envoyer un lien de retour |
 | `/lock [salon]` / `/unlock [salon]` | Verrouille / déverrouille un salon pour @everyone |
 | `/roleall role [cible]` | Donne un rôle à tout le monde, aux humains seulement ou aux bots seulement |
+| `/say message [salon]` | Fait parler le bot (`\n` pour un retour à la ligne). Réservé à « Gérer les messages ». Ne ping @everyone/les rôles que si la personne en a le droit, respecte l'anti-link, et l'auteur est noté dans les logs. |
 | `-perm` (dans le chat) | Liste tous les rôles du plus haut au plus bas avec leurs permissions et leur nombre de membres |
 
 Quand un modo expulse quelqu'un sans passer par `/kick`, le bot tente aussi de lui envoyer le lien en MP (ça ne marche que si la personne partage encore un serveur avec le bot ; utilise `/kick` pour que ça marche à chaque fois). Les expulsions anti-raid/anti-nuke n'envoient pas de lien.
