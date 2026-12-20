@@ -9,7 +9,7 @@
 | `/antinuke action:…` | 3 actions destructrices en 15 s (salons, rôles, bans, kicks, webhooks, renommage du serveur) **ou** ajout d'une permission dangereuse à un rôle → le responsable perd ses rôles (un bot est banni) **et toutes ses actions sont annulées** : salons et rôles recréés, bans levés, salons/rôles/webhooks créés supprimés. Pendant 10 min, chaque nouvelle action de sa part est annulée à la volée. Le propriétaire est exempté. |
 | `/antilink action:…` | Supprime instantanément les liens (même déguisés : `discord . gg`, `google.com`, messages modifiés…) des membres sans « Gérer les messages ». 3 liens en 1 min → exclusion 10 min. |
 | `/securite` | État de toutes les protections, du salon de logs et de la liste blanche |
-| `/logs creer` · `/logs definir type salon` · `/logs desactiver type` · `/logs etat` | 5 salons de logs : **général** (tout), **giveaways**, **chat** (messages supprimés/modifiés, insultes, liens), **sanctions** (bans, kicks, mutes, avertissements, y compris ceux faits à la main), **sécurité** (raids, tentatives de nuke, protections, liste blanche). `creer` fait tout automatiquement dans une catégorie privée. |
+| `/logs creer` · `/logs definir type salon` · `/logs desactiver type` · `/logs etat` | 7 salons de logs : **général** (tout), **giveaways**, **chat** (messages supprimés/modifiés, insultes, liens), **sanctions** (bans, kicks, mutes, avertissements, y compris ceux faits à la main), **sécurité** (raids, tentatives de nuke, protections, liste blanche), **tickets** (ouvertures, fermetures et conversations complètes), **rôles** (rank, derank, roleall). `creer` crée automatiquement les salons qui manquent dans une catégorie privée. |
 | `/antiinsulte action:…` · `/insultes ajouter\|retirer\|liste\|tester` | Supprime les insultes, même déguisées (`c0nn4rd`, `c o n n a r d`…). 3 en 5 min = mute 10 min. Ajoute tes propres mots |
 | `/whitelist ajouter\|retirer membre` · `/whitelist liste` | Membres/bots de confiance ignorés par les 3 protections. **Seul le propriétaire** peut ajouter ou retirer (une personne de la liste peut tout casser sans être arrêtée). |
 
@@ -25,6 +25,8 @@
 | `/sanctions liste\|definir\|retirer\|defaut` | Régler les paliers (ex. `/sanctions definir avertissements:2 action:mute duree:30m`) |
 | `/lock [salon]` / `/unlock [salon]` | Verrouille / déverrouille un salon pour @everyone |
 | `/roleall role [cible]` | Donne un rôle à tout le monde, aux humains seulement ou aux bots seulement |
+| `/rank membre role [raison]` | Donne un rôle à un membre. Impossible de donner un rôle égal ou plus haut que le sien, ou qui a des permissions qu'on n'a pas |
+| `/derank membre [role] [raison]` | Retire un rôle (ou, sans rôle, tous ceux qu'on a le droit de retirer). Même règle de hiérarchie |
 | `/say message [salon]` | Fait parler le bot (`\n` pour un retour à la ligne). Réservé à « Gérer les messages ». Ne ping @everyone/les rôles que si la personne en a le droit, respecte l'anti-link, et l'auteur est noté dans les logs. |
 | `/clear nombre [membre] [type]` | Supprime jusqu'à 1000 messages dans le salon, éventuellement seulement ceux d'un membre ou d'un type (bots, humains, liens, fichiers). Les messages épinglés sont gardés. Limite Discord : messages de moins de 14 jours. |
 | `-perm` (dans le chat) | Liste tous les rôles du plus haut au plus bas avec leurs permissions et leur nombre de membres |
@@ -59,12 +61,12 @@ Les membres cliquent sur l'emoji pour avoir le rôle et retirent leur réaction 
 ### Tickets
 | Commande | Rôle |
 |---|---|
-| `/ticket config [staff] [categorie] [transcriptions]` | Rôle staff qui voit les tickets, catégorie où les créer, salon des transcriptions (défaut : salon de logs) |
+| `/ticket config [staff] [categorie]` | Rôle staff qui voit les tickets, catégorie où les créer |
 | `/ticket panneau [salon] [titre] [description] [bouton] [couleur]` | Poste le message avec le bouton « Ouvrir un ticket » |
 | `/ticket fermer [raison]` · `ajouter membre` · `retirer membre` · `renommer nom` | Dans un ticket |
 | `/ticket liste` | Tickets ouverts (staff) |
 
-Le membre clique sur le bouton, explique sa demande dans un formulaire, et un salon privé `ticket-0001-pseudo` est créé (visible par lui, le staff et le bot ; staff mentionné). Un ticket ouvert à la fois par membre. Boutons « Prendre en charge » (staff) et « Fermer » (avec confirmation). À la fermeture, la transcription complète (.txt) est envoyée au salon des transcriptions et en MP à l'auteur, puis le salon est supprimé.
+Le membre clique sur le bouton, explique sa demande dans un formulaire, et un salon privé `ticket-0001-pseudo` est créé (visible par lui, le staff et le bot ; staff mentionné). Un ticket ouvert à la fois par membre. Boutons « Prendre en charge » (staff) et « Fermer » (avec confirmation). Tout est loggé dans `logs-tickets` (ouverture, prise en charge, ajout/retrait, fermeture). À la fermeture, toute la conversation est postée directement dans `logs-tickets`, l'auteur reçoit un MP, puis le salon est supprimé.
 
 ### Niveaux & XP
 | Commande | Rôle |

@@ -162,6 +162,22 @@ const definitions = [
         ),
     ),
   new SlashCommandBuilder()
+    .setName('rank')
+    .setDescription('Donner un rôle à un membre')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles)
+    .setDMPermission(false)
+    .addUserOption((o) => o.setName('membre').setDescription('Membre').setRequired(true))
+    .addRoleOption((o) => o.setName('role').setDescription('Rôle à donner').setRequired(true))
+    .addStringOption((o) => o.setName('raison').setDescription('Raison').setMaxLength(300)),
+  new SlashCommandBuilder()
+    .setName('derank')
+    .setDescription('Retirer un rôle à un membre')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles)
+    .setDMPermission(false)
+    .addUserOption((o) => o.setName('membre').setDescription('Membre').setRequired(true))
+    .addRoleOption((o) => o.setName('role').setDescription('Rôle à retirer (vide = tous ceux que tu peux retirer)'))
+    .addStringOption((o) => o.setName('raison').setDescription('Raison').setMaxLength(300)),
+  new SlashCommandBuilder()
     .setName('mute')
     .setDescription('Rendre un membre muet (exclusion temporaire Discord)')
     .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
@@ -189,10 +205,10 @@ const definitions = [
   giveaway.definition,
   new SlashCommandBuilder()
     .setName('logs')
-    .setDescription('Salons de logs : général, giveaways, chat, sanctions')
+    .setDescription('Salons de logs : général, giveaways, chat, sanctions, sécurité, tickets, rôles')
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
     .setDMPermission(false)
-    .addSubcommand((s) => s.setName('creer').setDescription('Créer automatiquement une catégorie privée avec les 4 salons de logs'))
+    .addSubcommand((s) => s.setName('creer').setDescription('Créer automatiquement les salons de logs (seulement ceux qui manquent)'))
     .addSubcommand((s) =>
       s.setName('definir').setDescription('Choisir le salon d\'un type de logs')
         .addStringOption((o) => o.setName('type').setDescription('Type de logs').setRequired(true).addChoices(...LOG_CHOICES))
@@ -519,18 +535,30 @@ async function handleLogs(interaction) {
 
   if (sub === 'creer') {
     await interaction.deferReply({ ephemeral: true });
+    const current = logger.channelsOf(guild.id);
+    const missing = Object.keys(logger.TYPES).filter((t) => !guild.channels.cache.has(current[t]));
+    if (!missing.length) {
+      return interaction.editReply({ content: '✅ Tous les salons de logs existent déjà.', embeds: [logsEmbed(guild.id)] });
+    }
     try {
-      // Catégorie visible seulement par le bot et les administrateurs
-      const category = await guild.channels.create({
-        name: '📁 Logs',
-        type: ChannelType.GuildCategory,
-        permissionOverwrites: [
-          { id: guild.id, deny: [PermissionFlagsBits.ViewChannel] },
-          { id: me.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks] },
-        ],
-        reason: `/logs creer par ${interaction.user.tag}`,
-      });
-      for (const [type, t] of Object.entries(logger.TYPES)) {
+      // On réutilise la catégorie des logs déjà créés, sinon on en crée une
+      // visible seulement par le bot et les administrateurs
+      let category = Object.values(current)
+        .map((id) => guild.channels.cache.get(id)?.parent)
+        .find(Boolean);
+      if (!category) {
+        category = await guild.channels.create({
+          name: '📁 Logs',
+          type: ChannelType.GuildCategory,
+          permissionOverwrites: [
+            { id: guild.id, deny: [PermissionFlagsBits.ViewChannel] },
+            { id: me.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks] },
+          ],
+          reason: `/logs creer par ${interaction.user.tag}`,
+        });
+      }
+      for (const type of missing) {
+        const t = logger.TYPES[type];
         const channel = await guild.channels.create({
           name: t.channel,
           type: ChannelType.GuildText,
@@ -544,7 +572,10 @@ async function handleLogs(interaction) {
       return interaction.editReply('❌ Impossible de créer les salons (permission « Gérer les salons » manquante ?).');
     }
     log(guild, { level: 'ok', title: 'Salons de logs créés', description: `Par ${interaction.user}` });
-    return interaction.editReply({ content: '✅ Catégorie **📁 Logs** créée (visible seulement par les admins).', embeds: [logsEmbed(guild.id)] });
+    return interaction.editReply({
+      content: `✅ Salon(s) créé(s) : ${missing.map((t) => `${logger.TYPES[t].emoji} ${logger.TYPES[t].label}`).join(', ')}.`,
+      embeds: [logsEmbed(guild.id)],
+    });
   }
 
   if (sub === 'definir') {
@@ -634,6 +665,86 @@ async function handleWhitelist(interaction) {
 
 const TARGET_LABEL = { tous: 'tout le monde', humains: 'tous les membres humains', bots: 'tous les bots' };
 
+// ---------- /rank et /derank ----------
+// Règle : personne (sauf le propriétaire) ne peut donner ou retirer un rôle
+// égal ou plus haut que son propre rôle le plus haut, ni donner un rôle qui
+// a des permissions qu'il n'a pas lui-même.
+function roleProblem(interaction, role) {
+  const guild = interaction.guild;
+  const isOwner = interaction.user.id === guild.ownerId;
+  if (role.id === guild.id) return 'On ne peut pas donner ou retirer @everyone.';
+  if (role.managed) return `${role} est géré par une intégration (bot, boost…) : impossible.`;
+  if (role.position >= guild.members.me.roles.highest.position) {
+    return `Je ne peux pas gérer ${role} : mon rôle doit être placé **au-dessus** de lui.`;
+  }
+  if (!isOwner && role.position >= interaction.member.roles.highest.position) {
+    return `Tu ne peux pas gérer ${role} : il est **égal ou plus haut** que ton rôle le plus haut.`;
+  }
+  return null;
+}
+
+async function handleRank(interaction, give) {
+  const guild = interaction.guild;
+  const user = interaction.options.getUser('membre', true);
+  const role = interaction.options.getRole('role');
+  const reason = interaction.options.getString('raison');
+  const isOwner = interaction.user.id === guild.ownerId;
+  const target = await guild.members.fetch(user.id).catch(() => null);
+  if (!target) return interaction.reply({ content: 'Ce membre n\'est pas sur le serveur.', ephemeral: true });
+  if (!isOwner && target.id !== interaction.user.id && target.roles.highest.position >= interaction.member.roles.highest.position) {
+    return interaction.reply({ content: `Tu ne peux pas ${give ? 'rank' : 'derank'} quelqu'un de rang égal ou supérieur au tien.`, ephemeral: true });
+  }
+  if (give && target.id === interaction.user.id && !isOwner) {
+    return interaction.reply({ content: 'Tu ne peux pas te rank toi-même.', ephemeral: true });
+  }
+  const auditReason = `/${give ? 'rank' : 'derank'} par ${interaction.user.tag}${reason ? ` — ${reason}` : ''}`;
+
+  // /derank sans rôle : retire tous les rôles que l'auteur a le droit de retirer
+  if (!give && !role) {
+    const removable = target.roles.cache.filter((r) => !roleProblem(interaction, r));
+    if (!removable.size) return interaction.reply({ content: `${user} n'a aucun rôle que tu peux retirer.`, ephemeral: true });
+    try {
+      await target.roles.remove(removable, auditReason);
+    } catch {
+      return interaction.reply({ content: 'Impossible de retirer les rôles.', ephemeral: true });
+    }
+    const list = removable.map((r) => `${r}`).join(' ');
+    log(guild, { category: 'roles', level: 'warn', title: 'Derank complet', description: `${interaction.user} a retiré à ${user} : ${list}`, fields: reason ? [{ name: 'Raison', value: reason }] : [], user });
+    return interaction.reply({ content: `⬇️ ${user} a perdu **${removable.size}** rôle(s) : ${list}`, allowedMentions: { parse: [] } });
+  }
+
+  const problem = roleProblem(interaction, role);
+  if (problem) return interaction.reply({ content: problem, ephemeral: true });
+  if (give) {
+    const missing = interaction.member.permissions.missing(role.permissions);
+    if (!isOwner && missing.length && !interaction.member.permissions.has(PermissionFlagsBits.Administrator)) {
+      return interaction.reply({ content: `Tu ne peux pas donner ${role} : il a des permissions que tu n'as pas toi-même.`, ephemeral: true });
+    }
+    if (target.roles.cache.has(role.id)) return interaction.reply({ content: `${user} a déjà ${role}.`, ephemeral: true, allowedMentions: { parse: [] } });
+  } else if (!target.roles.cache.has(role.id)) {
+    return interaction.reply({ content: `${user} n'a pas ${role}.`, ephemeral: true, allowedMentions: { parse: [] } });
+  }
+
+  try {
+    if (give) await target.roles.add(role, auditReason);
+    else await target.roles.remove(role, auditReason);
+  } catch {
+    return interaction.reply({ content: 'Impossible de modifier les rôles de ce membre.', ephemeral: true });
+  }
+  log(guild, {
+    category: 'roles',
+    level: give ? 'ok' : 'warn',
+    title: give ? 'Rank' : 'Derank',
+    description: `${interaction.user} a ${give ? 'donné' : 'retiré'} ${role} à ${user}`,
+    fields: reason ? [{ name: 'Raison', value: reason }] : [],
+    user,
+  });
+  return interaction.reply({
+    content: give ? `⬆️ ${user} a reçu ${role}.` : `⬇️ ${user} a perdu ${role}.`,
+    allowedMentions: { parse: [] },
+  });
+}
+
 async function handleRoleAll(interaction) {
   const role = interaction.options.getRole('role', true);
   const target = interaction.options.getString('cible') ?? 'tous';
@@ -684,6 +795,7 @@ async function handleRoleAll(interaction) {
     }
   }
   log(guild, {
+    category: 'roles',
     title: '/roleall',
     description: `${interaction.user} a donné ${role} à ${ok} membre(s) (${TARGET_LABEL[target]})${fail ? `, ${fail} échec(s)` : ''}.`,
   });
@@ -845,6 +957,8 @@ async function handle(interaction) {
   if (interaction.commandName === 'securite') return handleSecurite(interaction);
   if (interaction.commandName === 'stats') return handleStats(interaction);
   if (interaction.commandName === 'roleall') return handleRoleAll(interaction);
+  if (interaction.commandName === 'rank') return handleRank(interaction, true);
+  if (interaction.commandName === 'derank') return handleRank(interaction, false);
   if (interaction.commandName === 'lock') return handleLock(interaction, true);
   if (interaction.commandName === 'unlock') return handleLock(interaction, false);
   if (interaction.commandName === 'kick') return handleKick(interaction);

@@ -1,6 +1,6 @@
 // Système de tickets : panneau avec bouton → formulaire (raison) → salon
 // privé entre le membre et le staff. Prise en charge, ajout/retrait de
-// membres, fermeture avec transcription envoyée aux logs et au membre.
+// membres, fermeture : toute la conversation est envoyée dans les logs tickets.
 const fs = require('fs');
 const path = require('path');
 const {
@@ -14,10 +14,9 @@ const {
   TextInputBuilder,
   TextInputStyle,
   ChannelType,
-  AttachmentBuilder,
 } = require('discord.js');
 const store = require('./store');
-const { log } = require('./logger');
+const { log, channelsOf } = require('./logger');
 
 const FILE = path.join(require('./paths').DATA_DIR, 'tickets.json');
 let tickets = {}; // channelId -> { guildId, ownerId, number, reason, claimedBy, openedAt, members: [] }
@@ -32,7 +31,7 @@ function save() {
 }
 
 const ID = { open: 'ticket:open', modal: 'ticket:modal', claim: 'ticket:claim', close: 'ticket:close', confirm: 'ticket:confirm', cancel: 'ticket:cancel' };
-const configOf = (guildId) => ({ staffRoleId: null, categoryId: null, transcriptChannelId: null, counter: 0, ...(store.get(guildId).tickets || {}) });
+const configOf = (guildId) => ({ staffRoleId: null, categoryId: null, counter: 0, ...(store.get(guildId).tickets || {}) });
 const setConfig = (guildId, patch) => store.set(guildId, 'tickets', { ...configOf(guildId), ...patch });
 
 const isStaff = (member) => {
@@ -54,10 +53,6 @@ const definition = new SlashCommandBuilder()
       .addRoleOption((o) => o.setName('staff').setDescription('Rôle qui voit et gère les tickets'))
       .addChannelOption((o) =>
         o.setName('categorie').setDescription('Catégorie où créer les tickets').addChannelTypes(ChannelType.GuildCategory),
-      )
-      .addChannelOption((o) =>
-        o.setName('transcriptions').setDescription('Salon des transcriptions (défaut : salon de logs)')
-          .addChannelTypes(ChannelType.GuildText),
       ),
   )
   .addSubcommand((s) =>
@@ -107,14 +102,13 @@ async function handle(interaction) {
   if (sub === 'config') {
     const staff = interaction.options.getRole('staff');
     const category = interaction.options.getChannel('categorie');
-    const transcripts = interaction.options.getChannel('transcriptions');
     const patch = {};
     if (staff) patch.staffRoleId = staff.id;
     if (category) patch.categoryId = category.id;
-    if (transcripts) patch.transcriptChannelId = transcripts.id;
     if (Object.keys(patch).length) setConfig(guild.id, patch);
     const cfg = configOf(guild.id);
-    const logId = store.get(guild.id).logChannelId;
+    const logs = channelsOf(guild.id);
+    const logId = logs.tickets ?? logs.general;
     return interaction.reply({
       ephemeral,
       embeds: [
@@ -125,8 +119,8 @@ async function handle(interaction) {
             { name: 'Rôle staff', value: cfg.staffRoleId ? `<@&${cfg.staffRoleId}>` : 'aucun (seuls ceux qui gèrent les salons)', inline: true },
             { name: 'Catégorie', value: cfg.categoryId ? `<#${cfg.categoryId}>` : 'aucune (en haut du serveur)', inline: true },
             {
-              name: 'Transcriptions',
-              value: cfg.transcriptChannelId ? `<#${cfg.transcriptChannelId}>` : logId ? `salon de logs <#${logId}>` : 'nulle part (`/logs definir`)',
+              name: 'Logs tickets',
+              value: logId ? `<#${logId}>` : 'aucun (`/logs creer` ou `/logs definir type:Tickets`)',
               inline: true,
             },
             { name: 'Tickets créés', value: String(cfg.counter), inline: true },
@@ -192,11 +186,13 @@ async function handle(interaction) {
       });
       ticket.members = [...new Set([...(ticket.members || []), user.id])];
       save();
+      log(guild, { category: 'tickets', title: `Ticket n°${ticket.number} : membre ajouté`, description: `${user} ajouté à ${interaction.channel} par ${interaction.user}` });
       return interaction.reply(`➕ ${user} a été ajouté au ticket.`);
     }
     await interaction.channel.permissionOverwrites.delete(user.id).catch(() => {});
     ticket.members = (ticket.members || []).filter((id) => id !== user.id);
     save();
+    log(guild, { category: 'tickets', title: `Ticket n°${ticket.number} : membre retiré`, description: `${user} retiré de ${interaction.channel} par ${interaction.user}` });
     return interaction.reply(`➖ ${user} a été retiré du ticket.`);
   }
 
@@ -207,6 +203,7 @@ async function handle(interaction) {
       interaction.channel.setName(name).then(() => true, () => false),
       new Promise((r) => setTimeout(() => r(null), 4000)),
     ]);
+    if (ok !== false) log(guild, { category: 'tickets', title: `Ticket n°${ticket.number} renommé`, description: `${interaction.channel} → **${name}** par ${interaction.user}` });
     if (ok === null) return interaction.reply({ content: '⏳ Discord limite à 2 renommages par 10 minutes : ce sera fait dès que possible.', ephemeral });
     return interaction.reply(ok ? `✏️ Ticket renommé en **${name}**.` : { content: 'Renommage impossible.', ephemeral });
   }
@@ -256,6 +253,7 @@ async function handleComponent(interaction) {
     save();
     const row = buildTicketRow(true);
     await interaction.update({ components: [row] });
+    log(guild, { category: 'tickets', title: `Ticket n°${ticket.number} pris en charge`, description: `${interaction.channel} par ${interaction.user}` });
     return interaction.channel.send(`🙋 ${interaction.user} prend en charge ce ticket.`);
   }
 
@@ -343,31 +341,60 @@ async function openTicket(interaction) {
     allowedMentions: { users: [user.id], roles: staffRole ? [staffRole.id] : [] },
   });
 
-  log(guild, { title: `Ticket n°${number} ouvert`, description: `${user} (${user.tag}) → ${channel}\n${reason.slice(0, 500)}` });
+  log(guild, {
+    category: 'tickets',
+    level: 'ok',
+    title: `Ticket n°${number} ouvert`,
+    description: `${user} → ${channel}`,
+    fields: [{ name: 'Demande', value: reason.slice(0, 1024) }],
+    user,
+  });
   await interaction.editReply(`✅ Ton ticket est ouvert : ${channel}`);
 }
 
-// ---------- Fermeture et transcription ----------
+// ---------- Fermeture et logs de la conversation ----------
 
-async function buildTranscript(channel) {
+async function fetchMessages(channel) {
   const all = [];
   let before;
-  while (all.length < 5000) {
+  while (all.length < 2000) {
     const batch = await channel.messages.fetch({ limit: 100, before }).catch(() => null);
     if (!batch?.size) break;
     all.push(...batch.values());
     before = batch.last().id;
   }
-  all.reverse();
-  const fmt = (d) => new Date(d).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' });
-  return all
-    .map((m) => {
-      const parts = [m.content];
-      for (const e of m.embeds) parts.push(`[embed] ${e.title ?? ''} ${e.description ?? ''}`.trim());
-      for (const a of m.attachments.values()) parts.push(`[fichier] ${a.url}`);
-      return `[${fmt(m.createdTimestamp)}] ${m.author.tag}${m.author.bot ? ' (bot)' : ''} : ${parts.filter(Boolean).join('\n    ')}`;
-    })
-    .join('\n');
+  return all.reverse();
+}
+
+// Conversation découpée en blocs de texte (un bloc = un embed)
+function conversationBlocks(messages) {
+  const lines = [];
+  for (const m of messages) {
+    const parts = [];
+    if (m.content) parts.push(m.content);
+    for (const e of m.embeds) {
+      const t = [e.title, e.description].filter(Boolean).join(' — ');
+      if (t) parts.push(`*[embed] ${t}*`);
+    }
+    for (const a of m.attachments.values()) parts.push(`📎 [${a.name}](${a.url})`);
+    if (!parts.length) continue;
+    const time = `<t:${Math.floor(m.createdTimestamp / 1000)}:t>`;
+    const who = `**${m.member?.displayName ?? m.author.username}**${m.author.bot ? ' 🤖' : ''}`;
+    let line = `${time} ${who} : ${parts.join('\n')}`;
+    if (line.length > 3900) line = `${line.slice(0, 3900)}…`;
+    lines.push(line);
+  }
+  const blocks = [];
+  let cur = '';
+  for (const line of lines) {
+    if (cur.length + line.length + 1 > 3900) {
+      blocks.push(cur);
+      cur = '';
+    }
+    cur += (cur ? '\n' : '') + line;
+  }
+  if (cur) blocks.push(cur);
+  return blocks;
 }
 
 async function closeTicket(channel, closer, reason) {
@@ -377,31 +404,47 @@ async function closeTicket(channel, closer, reason) {
   save();
   const guild = channel.guild;
 
-  const text =
-    `Ticket n°${ticket.number} — ${guild.name}\n` +
-    `Ouvert par : ${ticket.ownerId}\nOuvert le : ${new Date(ticket.openedAt).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' })}\n` +
-    `Fermé par : ${closer.user.tag}\nRaison : ${reason ?? 'aucune'}\nDemande : ${ticket.reason}\n` +
-    `${'-'.repeat(60)}\n\n${await buildTranscript(channel)}`;
-  const file = () => new AttachmentBuilder(Buffer.from(text, 'utf8'), { name: `ticket-${ticket.number}.txt` });
+  const messages = await fetchMessages(channel);
+  const participants = [...new Set(messages.filter((m) => !m.author.bot).map((m) => m.author.id))];
 
-  const cfg = configOf(guild.id);
-  const target = guild.channels.cache.get(cfg.transcriptChannelId ?? store.get(guild.id).logChannelId);
-  const summary = new EmbedBuilder()
-    .setColor(0x747f8d)
-    .setTitle(`🎫 Ticket n°${ticket.number} fermé`)
-    .addFields(
+  // Résumé : logs tickets + général
+  await log(guild, {
+    category: 'tickets',
+    title: `Ticket n°${ticket.number} fermé`,
+    description: `Salon : **#${channel.name}**`,
+    fields: [
       { name: 'Auteur', value: `<@${ticket.ownerId}>`, inline: true },
       { name: 'Pris en charge par', value: ticket.claimedBy ? `<@${ticket.claimedBy}>` : 'personne', inline: true },
       { name: 'Fermé par', value: `${closer}`, inline: true },
-      { name: 'Raison', value: reason ?? 'aucune' },
-    )
-    .setTimestamp();
-  await target?.send({ embeds: [summary], files: [file()], allowedMentions: { parse: [] } }).catch(() => {});
+      { name: 'Ouvert', value: `<t:${Math.floor(ticket.openedAt / 1000)}:f>`, inline: true },
+      { name: 'Messages', value: String(messages.length), inline: true },
+      { name: 'Participants', value: participants.map((id) => `<@${id}>`).join(' ').slice(0, 1024) || 'aucun', inline: true },
+      { name: 'Demande', value: ticket.reason.slice(0, 1024) },
+      { name: 'Raison de fermeture', value: reason ?? 'aucune' },
+    ],
+  });
+
+  // Conversation complète : seulement dans les logs tickets (sinon général)
+  const logs = channelsOf(guild.id);
+  const target = guild.channels.cache.get(logs.tickets ?? logs.general);
+  if (target?.isTextBased()) {
+    const blocks = conversationBlocks(messages);
+    const embeds = blocks.map((text, i) =>
+      new EmbedBuilder()
+        .setColor(0x7c5cff)
+        .setTitle(i === 0 ? `💬 Conversation du ticket n°${ticket.number}` : null)
+        .setDescription(text)
+        .setFooter(blocks.length > 1 ? { text: `Partie ${i + 1}/${blocks.length}` } : null),
+    );
+    if (!embeds.length) embeds.push(new EmbedBuilder().setColor(0x7c5cff).setTitle(`💬 Conversation du ticket n°${ticket.number}`).setDescription('*Aucun message.*'));
+    // Max 6000 caractères par message Discord → 1 embed par message
+    for (const embed of embeds) {
+      await target.send({ embeds: [embed], allowedMentions: { parse: [] } }).catch(() => {});
+    }
+  }
 
   const owner = await guild.client.users.fetch(ticket.ownerId).catch(() => null);
-  await owner
-    ?.send({ content: `🎫 Ton ticket n°${ticket.number} sur **${guild.name}** a été fermé${reason ? ` : ${reason}` : '.'}\nVoici la transcription :`, files: [file()] })
-    .catch(() => {});
+  await owner?.send(`🎫 Ton ticket n°${ticket.number} sur **${guild.name}** a été fermé${reason ? ` : ${reason}` : '.'}`).catch(() => {});
 
   await channel.send('Ce salon sera supprimé dans 5 secondes.').catch(() => {});
   setTimeout(() => channel.delete(`Ticket fermé par ${closer.user.tag}`).catch(() => {}), 5000);

@@ -12,18 +12,21 @@ const TYPES = {
   chat: { label: 'Chat', emoji: '💬', channel: 'logs-chat', desc: 'messages supprimés/modifiés, insultes, liens' },
   sanctions: { label: 'Sanctions', emoji: '🔨', channel: 'logs-sanctions', desc: 'bans, kicks, mutes, avertissements' },
   securite: { label: 'Sécurité', emoji: '🛡️', channel: 'logs-sécurité', desc: 'raids, tentatives de nuke, protections' },
+  tickets: { label: 'Tickets', emoji: '🎫', channel: 'logs-tickets', desc: 'ouvertures, prises en charge, fermetures et conversations' },
+  roles: { label: 'Rôles', emoji: '🎖️', channel: 'logs-rôles', desc: 'rank, derank, roleall' },
 };
 
 // Salons configurés (compatible avec l'ancien salon unique « logChannelId »)
 function channelsOf(guildId) {
   const cfg = store.get(guildId);
-  return { general: cfg.logChannelId ?? null, giveaway: null, chat: null, sanctions: null, securite: null, ...(cfg.logChannels || {}) };
+  const base = Object.fromEntries(Object.keys(TYPES).map((t) => [t, null]));
+  return { ...base, general: cfg.logChannelId ?? null, ...(cfg.logChannels || {}) };
 }
 
 function setChannel(guildId, type, channelId) {
   const channels = { ...channelsOf(guildId), [type]: channelId };
   store.set(guildId, 'logChannels', channels);
-  if (type === 'general') store.set(guildId, 'logChannelId', channelId); // pour les transcriptions de tickets
+  if (type === 'general') store.set(guildId, 'logChannelId', channelId); // ancien format
 }
 
 /**
