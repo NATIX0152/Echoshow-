@@ -6,40 +6,75 @@
 <title>Écran Echo Show - Noël</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 <style>
-@keyframes flocon { 0% { transform: translateY(-30px); opacity: 0; } 10% { opacity: .9; } 100% { transform: translateY(820px) translateX(20px); opacity: 0; } }
+@keyframes flocon { 0% { transform: translateY(-30px); opacity: 0; } 10% { opacity: .9; } 100% { transform: translateY(110vh) translateX(20px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .flocon { animation: none !important; display: none; } }
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-body { background: #0B2A1F; color: #FFF8F0; transition: background .3s; }
-#ecran { position: relative; overflow: hidden; min-height: 100vh; padding: 28px 36px; display: flex; flex-direction: column; gap: 22px; }
-.flocon { position: absolute; top: 0; color: #fff; pointer-events: none; animation: flocon 9s linear infinite; }
+body { background: #0B2A1F; transition: background .3s; }
+
+/* Couleurs : thème sombre par défaut, thème clair pour le fond crème */
+#ecran {
+  --txt: #FFF8F0; --txt-or: #F2D6A2; --txt-doux: #BFD8C8; --ico-meteo: #BFE3FF;
+  --carte: #14402F; --bord: #2E6B52; --champ: #0B2A1F; --focus: #F2D6A2; --flocon: #fff;
+  --btn: rgba(255,255,255,.12); --btn-bord: rgba(255,255,255,.25); --pastille-bord: #fff;
+  --editeur: rgba(0,0,0,.25); --msg: #FFB3B3;
+}
+#ecran.clair {
+  --txt: #2A1A12; --txt-or: #8A4B12; --txt-doux: #5A4A3C; --ico-meteo: #2B6CB0;
+  --carte: #FFFDF8; --bord: #D9C6AC; --champ: #FFFDF8; --focus: #7A1F24; --flocon: #C8B79E;
+  --btn: rgba(0,0,0,.06); --btn-bord: rgba(0,0,0,.22); --pastille-bord: #5A4A3C;
+  --editeur: rgba(0,0,0,.05); --msg: #B3262E;
+}
+
+/* Mise en page : les tailles suivent la hauteur de l'écran (Echo Show 5, 8, 10, 15, 21) */
+#ecran {
+  position: relative; overflow: hidden; min-height: 100vh; color: var(--txt);
+  padding: clamp(12px, 3.5vh, 40px) clamp(16px, 3vw, 48px);
+  display: flex; flex-direction: column; gap: clamp(8px, 2.6vh, 26px);
+  transition: filter 1.5s ease;
+}
+.flocon { position: absolute; top: 0; color: var(--flocon); pointer-events: none; animation: flocon 9s linear infinite; }
 .haut { position: relative; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
-#heure { font-size: 96px; font-weight: 500; line-height: 1; letter-spacing: -2px; margin: 0; }
-#date { font-size: 22px; color: #F2D6A2; margin: 8px 0 0; text-transform: capitalize; }
-.carte { background: #14402F; border: 1px solid #2E6B52; border-radius: 18px; padding: 16px 22px; display: flex; align-items: center; gap: 14px; }
-.carte .ico { font-size: 40px; color: #BFE3FF; }
-#temp { font-size: 40px; font-weight: 500; line-height: 1; margin: 0; }
-#meteo-txt { font-size: 16px; color: #BFD8C8; margin: 6px 0 0; }
-.compte { position: relative; background: #B3262E; border-radius: 18px; padding: 22px 28px; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
-.compte small { font-size: 16px; color: #FFE3C4; }
-#compte-txt { font-size: 40px; font-weight: 500; margin: 4px 0 0; }
-.compte .ico { font-size: 56px; color: #F2D6A2; }
-.titre-liens { position: relative; font-size: 15px; color: #F2D6A2; letter-spacing: 1px; margin: 0; }
-#grille { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.lien { border-radius: 18px; padding: 24px; display: flex; align-items: center; gap: 16px; text-decoration: none; color: #fff; font-size: 24px; font-weight: 500; min-width: 0; }
-.lien i { font-size: 40px; flex-shrink: 0; }
+#heure { font-size: clamp(52px, 13vh, 150px); font-weight: 500; line-height: 1; letter-spacing: -2px; margin: 0; }
+#date { font-size: clamp(15px, 2.8vh, 30px); color: var(--txt-or); margin: .4em 0 0; text-transform: capitalize; }
+.carte { background: var(--carte); border: 1px solid var(--bord); border-radius: 18px; padding: clamp(10px, 2vh, 20px) clamp(14px, 2vw, 26px); display: flex; align-items: center; gap: 14px; }
+.carte .ico { font-size: clamp(28px, 5vh, 52px); color: var(--ico-meteo); }
+#temp { font-size: clamp(26px, 5vh, 52px); font-weight: 500; line-height: 1; margin: 0; }
+#meteo-txt { font-size: clamp(13px, 2vh, 20px); color: var(--txt-doux); margin: 6px 0 0; }
+.compte { position: relative; background: #B3262E; color: #FFF8F0; border-radius: 18px; padding: clamp(10px, 2.6vh, 26px) clamp(16px, 2.4vw, 32px); display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.compte small { font-size: clamp(13px, 2vh, 20px); color: #FFE3C4; }
+#compte-txt { font-size: clamp(22px, 5vh, 52px); font-weight: 500; margin: 4px 0 0; font-variant-numeric: tabular-nums; }
+.compte .ico { font-size: clamp(34px, 7vh, 72px); color: #F2D6A2; }
+.titre-liens { position: relative; font-size: clamp(12px, 1.9vh, 18px); color: var(--txt-or); letter-spacing: 1px; margin: 0; }
+#grille { position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: clamp(8px, 2vh, 18px); }
+.lien { border-radius: 18px; padding: clamp(10px, 2.6vh, 28px) clamp(14px, 2vw, 28px); display: flex; align-items: center; gap: 14px; text-decoration: none; color: #fff; font-size: clamp(17px, 3vh, 30px); font-weight: 500; min-width: 0; }
+.lien i { font-size: clamp(24px, 5vh, 50px); flex-shrink: 0; }
 .lien span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lien:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid #F2D6A2; outline-offset: 3px; }
+.lien:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 .bas { position: relative; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: auto; }
-.bas button { background: rgba(255,255,255,.12); color: #FFF8F0; border: 1px solid rgba(255,255,255,.25); border-radius: 12px; padding: 10px 16px; font-size: 16px; cursor: pointer; }
-.pastille { width: 34px; height: 34px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; padding: 0; }
-#editeur { position: relative; display: none; background: rgba(0,0,0,.25); border-radius: 18px; padding: 18px; flex-direction: column; gap: 10px; }
+.bas button { background: var(--btn); color: var(--txt); border: 1px solid var(--btn-bord); border-radius: 12px; padding: 10px 16px; font-size: 16px; cursor: pointer; }
+.bas .etiquette { font-size: 14px; color: var(--txt-doux); }
+.bas button.pastille { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--pastille-bord); padding: 0; }
+.bas button.pastille[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--focus); }
+#editeur { position: relative; display: none; background: var(--editeur); border-radius: 18px; padding: 18px; flex-direction: column; gap: 10px; }
 #editeur.ouvert { display: flex; }
 .ligne { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.ligne input { flex: 1; min-width: 140px; padding: 10px 12px; border-radius: 10px; border: 1px solid #2E6B52; background: #0B2A1F; color: #FFF8F0; font-size: 16px; }
+.ligne input { flex: 1; min-width: 140px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--bord); background: var(--champ); color: var(--txt); font-size: 16px; }
 .ligne input.nom { flex: 0 0 160px; }
 .ligne button { background: #7A1F24; color: #fff; border: 0; border-radius: 10px; padding: 10px 14px; font-size: 15px; cursor: pointer; }
-#ajout-msg { font-size: 14px; color: #FFB3B3; min-height: 18px; margin: 0; }
+#ajout-msg { font-size: 14px; color: var(--msg); min-height: 18px; margin: 0; }
+
+/* Petits écrans (Echo Show 5 : 960 x 480) */
+@media (max-height: 560px) {
+  .bas { gap: 8px; }
+  .bas button { padding: 7px 12px; font-size: 14px; }
+  .bas button.pastille { width: 28px; height: 28px; }
+  .carte, .compte, .lien { border-radius: 14px; }
+}
+
+/* Mode nuit : écran assombri, flocons retirés */
+#ecran.nuit { filter: brightness(.35); }
+#ecran.nuit .flocon { display: none; }
 </style>
 </head>
 <body>
@@ -73,7 +108,7 @@ body { background: #0B2A1F; color: #FFF8F0; transition: background .3s; }
       <small>Compte à rebours</small>
       <p id="compte-txt">...</p>
     </div>
-    <i class="ico fa-solid fa-gift" aria-hidden="true"></i>
+    <i id="compte-ico" class="ico fa-solid fa-gift" aria-hidden="true"></i>
   </div>
 
   <p class="titre-liens">MES RÉSEAUX</p>
@@ -81,7 +116,8 @@ body { background: #0B2A1F; color: #FFF8F0; transition: background .3s; }
 
   <div class="bas">
     <button id="btn-modifier" type="button" aria-expanded="false" aria-controls="editeur">Modifier les liens</button>
-    <span style="font-size:14px;color:#BFD8C8">Fond :</span>
+    <button id="btn-nuit" type="button">Mode nuit : auto</button>
+    <span class="etiquette">Fond :</span>
     <button class="pastille" data-color="#0B2A1F" style="background:#0B2A1F" aria-label="Vert sapin" type="button"></button>
     <button class="pastille" data-color="#1A1A2E" style="background:#1A1A2E" aria-label="Bleu nuit" type="button"></button>
     <button class="pastille" data-color="#4A0E0E" style="background:#4A0E0E" aria-label="Bordeaux" type="button"></button>
@@ -106,6 +142,10 @@ body { background: #0B2A1F; color: #FFF8F0; transition: background .3s; }
   ];
   var VILLE = 'Vendeville';
   var LAT = 50.5044, LON = 3.1;
+  var NUIT_DEBUT = 22, NUIT_FIN = 7;   // mode nuit de 22 h à 7 h
+  var REVEIL_MS = 60 * 1000;           // un toucher rallume l'écran pendant 1 minute
+
+  var ecran = document.getElementById('ecran');
 
   function charger(cle, defaut) {
     try { var v = localStorage.getItem('echo-' + cle); return v ? JSON.parse(v) : defaut; } catch (e) { return defaut; }
@@ -115,6 +155,19 @@ body { background: #0B2A1F; color: #FFF8F0; transition: background .3s; }
   }
   var liens = charger('liens', liensDefaut);
   var fond = charger('fond', '#0B2A1F');
+  var modeNuit = charger('nuit', 'auto');   // 'auto' ou 'off'
+  var reveilJusqua = 0;
+
+  // Date et heure à Paris, quel que soit le réglage de l'appareil
+  var fmtParis = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Paris', year: 'numeric', month: 'numeric', day: 'numeric',
+    hour: 'numeric', minute: 'numeric', second: 'numeric', hourCycle: 'h23'
+  });
+  function paris(now) {
+    var o = {};
+    fmtParis.formatToParts(now).forEach(function (p) { o[p.type] = +p.value; });
+    return { a: o.year, m: o.month, j: o.day, h: o.hour % 24, mi: o.minute, s: o.second };
+  }
 
   function icone(nom) {
     var n = (nom || '').toLowerCase();
@@ -183,10 +236,19 @@ body { background: #0B2A1F; color: #FFF8F0; transition: background .3s; }
     btnModifier.textContent = ouvert ? 'Fermer' : 'Modifier les liens';
   });
 
+  // Fond : un fond clair passe le texte en foncé pour rester lisible
+  function estClair(hex) {
+    var m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+    if (!m) return false;
+    var n = parseInt(m[1], 16);
+    var r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6;
+  }
   function appliquerFond(c) {
     fond = c;
     document.body.style.background = c;
-    document.getElementById('ecran').style.background = c;
+    ecran.style.background = c;
+    ecran.classList.toggle('clair', estClair(c));
     document.querySelectorAll('.pastille').forEach(function (b) {
       b.setAttribute('aria-pressed', b.getAttribute('data-color') === c ? 'true' : 'false');
     });
@@ -196,25 +258,63 @@ body { background: #0B2A1F; color: #FFF8F0; transition: background .3s; }
     b.addEventListener('click', function () { appliquerFond(b.getAttribute('data-color')); });
   });
 
-  function majCompte(now) {
-    var p = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Europe/Paris' }).format(now).split('-');
-    var aujourdhui = Date.UTC(+p[0], +p[1] - 1, +p[2]);
-    var annee = +p[0];
-    var noel = Date.UTC(annee, 11, 25);
-    if (aujourdhui > noel) noel = Date.UTC(annee + 1, 11, 25);
-    var jours = Math.round((noel - aujourdhui) / 86400000);
-    var txt;
-    if (jours === 0) txt = 'Joyeux Noël !';
-    else if (jours === 1) txt = 'Plus qu’un jour avant Noël';
-    else txt = 'Plus que ' + jours + ' jours avant Noël';
+  // Compte à rebours : Noël, puis Nouvel An du 26 au 31 décembre
+  function majCompte(p) {
+    var txt, ico = 'fa-solid fa-gift';
+    if (p.m === 12 && p.j === 25) {
+      txt = 'Joyeux Noël !';
+    } else if (p.m === 12 && p.j === 31) {
+      var reste = 86400 - (p.h * 3600 + p.mi * 60 + p.s);
+      var hh = Math.floor(reste / 3600), mm = Math.floor(reste / 60) % 60, ss = reste % 60;
+      txt = 'Nouvel An dans ' + hh + ' h ' + (mm < 10 ? '0' : '') + mm + ' min ' + (ss < 10 ? '0' : '') + ss + ' s';
+      ico = 'fa-solid fa-champagne-glasses';
+    } else if (p.m === 12 && p.j >= 26) {
+      var j = 32 - p.j;
+      txt = 'Plus que ' + j + ' jours avant le Nouvel An';
+      ico = 'fa-solid fa-champagne-glasses';
+    } else if (p.m === 1 && p.j === 1) {
+      txt = 'Bonne année ' + p.a + ' !';
+      ico = 'fa-solid fa-champagne-glasses';
+    } else {
+      var aujourdhui = Date.UTC(p.a, p.m - 1, p.j);
+      var noel = Date.UTC(p.a, 11, 25);
+      var jours = Math.round((noel - aujourdhui) / 86400000);
+      txt = jours === 1 ? 'Plus qu’un jour avant Noël' : 'Plus que ' + jours + ' jours avant Noël';
+    }
     document.getElementById('compte-txt').textContent = txt;
+    var el = document.getElementById('compte-ico');
+    if (el.className !== 'ico ' + ico) el.className = 'ico ' + ico;
   }
+
+  // Mode nuit : assombrit l'écran la nuit, un toucher le rallume 1 minute
+  var btnNuit = document.getElementById('btn-nuit');
+  function majNuit(p) {
+    var heureNuit = p.h >= NUIT_DEBUT || p.h < NUIT_FIN;
+    var sombre = modeNuit === 'auto' && heureNuit && Date.now() > reveilJusqua;
+    ecran.classList.toggle('nuit', sombre);
+    btnNuit.textContent = modeNuit === 'auto' ? 'Mode nuit : auto' : 'Mode nuit : désactivé';
+  }
+  btnNuit.addEventListener('click', function () {
+    modeNuit = modeNuit === 'auto' ? 'off' : 'auto';
+    sauver('nuit', modeNuit);
+    majNuit(paris(new Date()));
+  });
+  // Écran assombri : le premier toucher le rallume seulement (n'ouvre pas de lien)
+  document.addEventListener('click', function (e) {
+    if (ecran.classList.contains('nuit')) {
+      e.preventDefault(); e.stopPropagation();
+    }
+    reveilJusqua = Date.now() + REVEIL_MS;
+    majNuit(paris(new Date()));
+  }, true);
 
   function tickHeure() {
     var now = new Date();
+    var p = paris(now);
     document.getElementById('heure').textContent = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).format(now);
     document.getElementById('date').textContent = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }).format(now);
-    majCompte(now);
+    majCompte(p);
+    majNuit(p);
   }
 
   var codes = [
