@@ -11,6 +11,7 @@ const warns = require('./warns');
 const welcome = require('./welcome');
 const activity = require('./activity');
 const reactionroles = require('./reactionroles');
+const tickets = require('./tickets');
 const giveaway = require('./giveaway');
 const { log } = require('./logger');
 const antinuke = require('./modules/antinuke');
@@ -174,6 +175,7 @@ const definitions = [
   ...welcome.definitions,
   ...activity.definitions,
   ...reactionroles.definitions,
+  ...tickets.definitions,
   giveaway.definition,
   new SlashCommandBuilder()
     .setName('logs')
@@ -733,6 +735,7 @@ async function handle(interaction) {
   if (welcome.handles(interaction.commandName)) return welcome.handle(interaction);
   if (activity.handles(interaction.commandName)) return activity.handle(interaction);
   if (reactionroles.handles(interaction.commandName)) return reactionroles.handle(interaction);
+  if (tickets.handles(interaction.commandName)) return tickets.handle(interaction);
   if (interaction.commandName === 'unmute') return handleUnmute(interaction);
   if (interaction.commandName === 'unban') return handleUnban(interaction);
   if (interaction.commandName === 'whitelist') return handleWhitelist(interaction);

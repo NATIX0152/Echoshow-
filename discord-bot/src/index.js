@@ -8,6 +8,7 @@ const perms = require('./perms');
 const welcome = require('./welcome');
 const activity = require('./activity');
 const reactionroles = require('./reactionroles');
+const tickets = require('./tickets');
 const giveaway = require('./giveaway');
 const { sendRejoinLink, kickedWithLink } = require('./invite');
 const { log } = require('./logger');
@@ -87,11 +88,15 @@ client.on(Events.MessageUpdate, (_old, msg) => {
 });
 
 client.on(Events.VoiceStateUpdate, activity.onVoiceStateUpdate);
+client.on(Events.ChannelDelete, tickets.onChannelDelete);
 client.on(Events.MessageReactionAdd, (r, u) => reactionroles.onReactionAdd(r, u).catch(console.error));
 client.on(Events.MessageReactionRemove, (r, u) => reactionroles.onReactionRemove(r, u).catch(console.error));
 
 client.on(Events.InteractionCreate, async (interaction) => {
   try {
+    if ((interaction.isButton() || interaction.isModalSubmit()) && tickets.isButton(interaction.customId)) {
+      return await tickets.handleComponent(interaction);
+    }
     if (interaction.isButton() && interaction.customId === giveaway.BUTTON_ID) {
       return await giveaway.handleButton(interaction);
     }

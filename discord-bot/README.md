@@ -55,6 +55,16 @@ Pas d'annonce pendant un raid.
 
 Les membres cliquent sur l'emoji pour avoir le rôle et retirent leur réaction pour l'enlever. Par sécurité, un rôle avec des permissions de modération ou d'administration ne peut pas être mis en libre-service. Max 20 rôles par message.
 
+### Tickets
+| Commande | Rôle |
+|---|---|
+| `/ticket config [staff] [categorie] [transcriptions]` | Rôle staff qui voit les tickets, catégorie où les créer, salon des transcriptions (défaut : salon de logs) |
+| `/ticket panneau [salon] [titre] [description] [bouton] [couleur]` | Poste le message avec le bouton « Ouvrir un ticket » |
+| `/ticket fermer [raison]` · `ajouter membre` · `retirer membre` · `renommer nom` | Dans un ticket |
+| `/ticket liste` | Tickets ouverts (staff) |
+
+Le membre clique sur le bouton, explique sa demande dans un formulaire, et un salon privé `ticket-0001-pseudo` est créé (visible par lui, le staff et le bot ; staff mentionné). Un ticket ouvert à la fois par membre. Boutons « Prendre en charge » (staff) et « Fermer » (avec confirmation). À la fermeture, la transcription complète (.txt) est envoyée au salon des transcriptions et en MP à l'auteur, puis le salon est supprimé.
+
 ### Infos & giveaways
 | Commande | Rôle |
 |---|---|
