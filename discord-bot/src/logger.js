@@ -2,7 +2,7 @@
 const { EmbedBuilder } = require('discord.js');
 const store = require('./store');
 
-const COLORS = { danger: 0xed4245, warn: 0xfaa61a, info: 0x5865f2, ok: 0x57f287 };
+const COLORS = { danger: 0xed4245, warn: 0xfaa61a, info: 0x7c5cff, ok: 0x57f287 };
 
 async function log(guild, { title, description, level = 'info', fields = [] }) {
   const prefix = { danger: '🚨', warn: '⚠️', info: 'ℹ️', ok: '✅' }[level];

@@ -53,7 +53,7 @@ async function onMessage(message) {
 
   const embeds = chunks.map((text, i) =>
     new EmbedBuilder()
-      .setColor(0x5865f2)
+      .setColor(0x7c5cff)
       .setTitle(i === 0 ? `🔐 Rôles de ${message.guild.name} (${roles.length}) — du plus haut au plus bas` : null)
       .setDescription(text),
   );

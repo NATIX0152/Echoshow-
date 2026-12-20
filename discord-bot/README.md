@@ -93,6 +93,11 @@ Gains : 15 à 25 XP par message, au plus 1 message compté par minute (le spam n
 
 Les montants acceptent `tout`, `moitié`, `1k`, `2,5k`…
 
+### Aide & style
+- `/help` : menu d'aide avec un sélecteur par catégorie (commandes cliquables).
+- Toutes les réponses sont des cartes colorées : vert = succès, rouge = erreur, jaune = attention, violet = info.
+- Statut animé (« Regarde /help », nombre de serveurs, de membres…).
+
 ### Infos & giveaways
 | Commande | Rôle |
 |---|---|

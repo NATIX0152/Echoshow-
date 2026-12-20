@@ -3,7 +3,8 @@ require('dotenv').config({ path: require('path').join(require('./paths').ROOT, '
 /* global BOT_TOKEN */
 // Token : variable d'environnement / fichier .env, sinon celui écrit en haut du fichier unique
 const TOKEN = process.env.DISCORD_TOKEN || (typeof BOT_TOKEN !== 'undefined' ? BOT_TOKEN : '');
-const { Client, GatewayIntentBits, Events, Partials, AuditLogEvent } = require('discord.js');
+const { Client, GatewayIntentBits, Events, Partials, AuditLogEvent, ActivityType } = require('discord.js');
+const ui = require('./ui');
 const commands = require('./commands');
 const antiraid = require('./modules/antiraid');
 const antinuke = require('./modules/antinuke');
@@ -44,8 +45,27 @@ async function registerCommands(guild) {
   );
 }
 
+// Statut animé : alterne toutes les 20 secondes
+function startPresence(c) {
+  let i = 0;
+  const update = () => {
+    const members = c.guilds.cache.reduce((n, g) => n + g.memberCount, 0);
+    const list = [
+      { name: '/help', type: ActivityType.Watching },
+      { name: `${c.guilds.cache.size} serveur(s)`, type: ActivityType.Watching },
+      { name: `${members.toLocaleString('fr-FR')} membres`, type: ActivityType.Watching },
+      { name: 'la sécurité du serveur 🛡️', type: ActivityType.Watching },
+    ];
+    c.user.setPresence({ activities: [list[i++ % list.length]], status: 'online' });
+  };
+  update();
+  setInterval(update, 20_000).unref();
+}
+
 client.once(Events.ClientReady, async (c) => {
-  console.log(`Connecté en tant que ${c.user.tag} sur ${c.guilds.cache.size} serveur(s)`);
+  const line = '─'.repeat(44);
+  console.log(`\n${line}\n  ✅ ${c.user.tag} est en ligne\n  🌐 ${c.guilds.cache.size} serveur(s) · ${commands.definitions.length} commandes\n  🔗 Invitation : https://discord.com/oauth2/authorize?client_id=${c.user.id}&permissions=8&scope=bot%20applications.commands\n${line}\n`);
+  startPresence(c);
   giveaway.restore(c);
   activity.start(c);
   levels.startVoiceXp(c);
@@ -100,7 +120,11 @@ client.on(Events.MessageReactionAdd, (r, u) => reactionroles.onReactionAdd(r, u)
 client.on(Events.MessageReactionRemove, (r, u) => reactionroles.onReactionRemove(r, u).catch(console.error));
 
 client.on(Events.InteractionCreate, async (interaction) => {
+  ui.wrap(interaction); // réponses en cartes colorées
   try {
+    if (interaction.isStringSelectMenu() && interaction.customId === ui.HELP_MENU) {
+      return await ui.handleHelpMenu(interaction, commands.definitions);
+    }
     if ((interaction.isButton() || interaction.isModalSubmit()) && tickets.isButton(interaction.customId)) {
       return await tickets.handleComponent(interaction);
     }

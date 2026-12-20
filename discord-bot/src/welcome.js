@@ -25,7 +25,7 @@ const TYPES = {
       message: 'Bienvenue {membre} sur **{serveur}** ! Tu es notre **{compte}ᵉ** membre 🎉',
       title: 'BIENVENUE',
       subtitle: 'Membre n°{compte}',
-      color: '#5865F2',
+      color: '#7C5CFF',
       image: true,
       background: null,
     },

@@ -119,7 +119,7 @@ async function handle(interaction) {
       ephemeral,
       embeds: [
         new EmbedBuilder()
-          .setColor(0x5865f2)
+          .setColor(0x7c5cff)
           .setTitle('🎫 Configuration des tickets')
           .addFields(
             { name: 'Rôle staff', value: cfg.staffRoleId ? `<@&${cfg.staffRoleId}>` : 'aucun (seuls ceux qui gèrent les salons)', inline: true },
@@ -137,7 +137,7 @@ async function handle(interaction) {
 
   if (sub === 'panneau') {
     const channel = interaction.options.getChannel('salon') ?? interaction.channel;
-    const hex = (interaction.options.getString('couleur') ?? '#5865F2').replace('#', '');
+    const hex = (interaction.options.getString('couleur') ?? '#7C5CFF').replace('#', '');
     if (!/^[0-9a-f]{6}$/i.test(hex)) return interaction.reply({ content: 'Couleur invalide. Exemple : `#5865F2`.', ephemeral });
     const embed = new EmbedBuilder()
       .setColor(parseInt(hex, 16))
@@ -331,7 +331,7 @@ async function openTicket(interaction) {
   save();
 
   const embed = new EmbedBuilder()
-    .setColor(0x5865f2)
+    .setColor(0x7c5cff)
     .setTitle(`🎫 Ticket n°${number}`)
     .setDescription(`Bonjour ${user}, merci d'avoir ouvert un ticket. Un membre du staff va te répondre.\n\n**Demande :**\n${reason}`)
     .setFooter({ text: 'Le bouton « Fermer » ou /ticket fermer clôture le ticket' })

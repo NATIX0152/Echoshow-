@@ -249,7 +249,7 @@ async function handleSanctions(interaction) {
 
   const tiers = Object.entries(sanctionsOf(guildId)).sort(([a], [b]) => a - b);
   const embed = new EmbedBuilder()
-    .setColor(0x5865f2)
+    .setColor(0x7c5cff)
     .setTitle('⚖️ Sanctions automatiques')
     .setDescription(
       tiers.length

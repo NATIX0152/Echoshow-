@@ -40,7 +40,7 @@ const DEFAULTS = {
   message: '🎉 Bravo {membre}, tu passes **niveau {niveau}** !',
   rewards: {}, // niveau -> roleId
   ignored: [], // salons où l'on ne gagne pas d'XP
-  color: '#5865F2',
+  color: '#7C5CFF',
 };
 const configOf = (guildId) => ({ ...DEFAULTS, ...(store.get(guildId).levels || {}) });
 const setConfig = (guildId, patch) => store.set(guildId, 'levels', { ...configOf(guildId), ...patch });
@@ -99,8 +99,17 @@ async function onLevelUp(member, level, channel) {
       .replace(/\{membre\}/gi, `${member}`)
       .replace(/\{pseudo\}/gi, member.user.username)
       .replace(/\{niveau\}/gi, String(level))
-      .replace(/\\n/g, '\n') + (newRole ? `\n🏅 Tu débloques le rôle <@&${newRole}> !` : '');
-  await target.send({ content: text, allowedMentions: { users: [member.id] } }).catch(() => {});
+      .replace(/\\n/g, '\n');
+  const embed = new EmbedBuilder()
+    .setColor(cfg.color)
+    .setAuthor({ name: 'Niveau supérieur !', iconURL: member.guild.iconURL() ?? undefined })
+    .setThumbnail(member.user.displayAvatarURL({ size: 256 }))
+    .setDescription(text)
+    .addFields({ name: 'Nouveau niveau', value: `**${level}**`, inline: true })
+    .setFooter({ text: 'Continue comme ça · /rang pour voir ta progression' });
+  if (newRole) embed.addFields({ name: 'Récompense', value: `<@&${newRole}>`, inline: true });
+  // La mention hors de la carte pour que le membre soit notifié
+  await target.send({ content: `${member}`, embeds: [embed], allowedMentions: { users: [member.id] } }).catch(() => {});
 }
 
 function onMessage(message) {

@@ -14,6 +14,7 @@ const reactionroles = require('./reactionroles');
 const tickets = require('./tickets');
 const levels = require('./levels');
 const economy = require('./economy');
+const ui = require('./ui');
 const giveaway = require('./giveaway');
 const { log } = require('./logger');
 const antinuke = require('./modules/antinuke');
@@ -180,6 +181,7 @@ const definitions = [
   ...tickets.definitions,
   ...levels.definitions,
   ...economy.definitions,
+  ui.helpDefinition,
   giveaway.definition,
   new SlashCommandBuilder()
     .setName('logs')
@@ -656,7 +658,7 @@ async function handleSecurite(interaction) {
   const cfg = store.get(interaction.guildId);
   const embed = new EmbedBuilder()
     .setTitle('🛡️ Protections du serveur')
-    .setColor(0x5865f2)
+    .setColor(0x7c5cff)
     .addFields(
       Object.entries(PROTECTIONS).map(([key, { label, desc }]) => ({
         name: `${label} — ${fmt(cfg[key])}`,
@@ -742,6 +744,7 @@ async function handle(interaction) {
   if (tickets.handles(interaction.commandName)) return tickets.handle(interaction);
   if (levels.handles(interaction.commandName)) return levels.handle(interaction);
   if (economy.handles(interaction.commandName)) return economy.handle(interaction);
+  if (interaction.commandName === 'help') return ui.handleHelp(interaction, module.exports.definitions);
   if (interaction.commandName === 'unmute') return handleUnmute(interaction);
   if (interaction.commandName === 'unban') return handleUnban(interaction);
   if (interaction.commandName === 'whitelist') return handleWhitelist(interaction);

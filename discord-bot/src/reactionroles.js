@@ -118,7 +118,7 @@ async function handle(interaction) {
 
   if (sub === 'creer') {
     const channel = interaction.options.getChannel('salon') ?? interaction.channel;
-    const color = parseColor(interaction.options.getString('couleur'), 0x5865f2);
+    const color = parseColor(interaction.options.getString('couleur'), 0x7c5cff);
     if (color === null) return interaction.reply({ content: 'Couleur invalide. Exemple : `#5865F2`.', ephemeral });
     const p = {
       guildId: guild.id,

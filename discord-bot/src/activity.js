@@ -145,7 +145,7 @@ async function handle(interaction) {
   const rankText = (r) => (r ? `\n-# ${r.rank === 1 ? "1er" : `${r.rank}ᵉ`} sur ${r.total}` : "");
 
   const embed = new EmbedBuilder()
-    .setColor(member?.displayColor || 0x5865f2)
+    .setColor(member?.displayColor || 0x7c5cff)
     .setAuthor({ name: member?.displayName ?? user.username, iconURL: user.displayAvatarURL() })
     .setThumbnail(user.displayAvatarURL({ size: 256 }))
     .addFields(
