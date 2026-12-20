@@ -6,6 +6,11 @@ const {
 } = require('discord.js');
 const store = require('./store');
 const antiraid = require('./modules/antiraid');
+const { sendRejoinLink } = require('./invite');
+const giveaway = require('./giveaway');
+
+// Expulsions faites par /kick (le lien est déjà parti, inutile de le renvoyer)
+const kickedWithLink = new Set();
 
 const PROTECTIONS = {
   antiraid: { label: 'Anti-raid', desc: 'expulse les arrivées massives (5 en 10 s → mode raid 5 min)' },
@@ -45,7 +50,144 @@ const definitions = [
     .setName('stats')
     .setDescription('Statistiques du serveur')
     .setDMPermission(false),
+  new SlashCommandBuilder()
+    .setName('roleall')
+    .setDescription('Donner un rôle à tout le monde')
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+    .setDMPermission(false)
+    .addRoleOption((o) => o.setName('role').setDescription('Rôle à donner').setRequired(true))
+    .addStringOption((o) =>
+      o
+        .setName('cible')
+        .setDescription('Qui reçoit le rôle (par défaut : tout le monde)')
+        .addChoices(
+          { name: 'tout le monde', value: 'tous' },
+          { name: 'membres (humains) seulement', value: 'humains' },
+          { name: 'bots seulement', value: 'bots' },
+        ),
+    ),
+  new SlashCommandBuilder()
+    .setName('lock')
+    .setDescription('Verrouiller un salon (plus personne ne peut écrire)')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
+    .setDMPermission(false)
+    .addChannelOption((o) =>
+      o.setName('salon').setDescription('Salon à verrouiller (par défaut : celui-ci)')
+        .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildVoice),
+    ),
+  new SlashCommandBuilder()
+    .setName('unlock')
+    .setDescription('Déverrouiller un salon')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
+    .setDMPermission(false)
+    .addChannelOption((o) =>
+      o.setName('salon').setDescription('Salon à déverrouiller (par défaut : celui-ci)')
+        .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildVoice),
+    ),
+  new SlashCommandBuilder()
+    .setName('kick')
+    .setDescription('Expulser un membre (il reçoit en MP un lien pour revenir)')
+    .setDefaultMemberPermissions(PermissionFlagsBits.KickMembers)
+    .setDMPermission(false)
+    .addUserOption((o) => o.setName('membre').setDescription('Membre à expulser').setRequired(true))
+    .addStringOption((o) => o.setName('raison').setDescription('Raison')),
+  giveaway.definition,
 ];
+
+const TARGET_LABEL = { tous: 'tout le monde', humains: 'tous les membres humains', bots: 'tous les bots' };
+
+async function handleRoleAll(interaction) {
+  const role = interaction.options.getRole('role', true);
+  const target = interaction.options.getString('cible') ?? 'tous';
+  const guild = interaction.guild;
+  const me = guild.members.me;
+
+  if (role.managed || role.id === guild.id) {
+    return interaction.reply({ content: 'Ce rôle ne peut pas être attribué manuellement.', ephemeral: true });
+  }
+  if (role.position >= me.roles.highest.position) {
+    return interaction.reply({
+      content: `Je ne peux pas donner ${role} : mon rôle doit être placé **au-dessus** de lui.`,
+      ephemeral: true,
+    });
+  }
+  if (interaction.user.id !== guild.ownerId && role.position >= interaction.member.roles.highest.position) {
+    return interaction.reply({ content: `Tu ne peux pas donner un rôle égal ou supérieur au tien.`, ephemeral: true });
+  }
+
+  await interaction.deferReply();
+  const members = await guild.members.fetch();
+  const todo = members.filter(
+    (m) =>
+      !m.roles.cache.has(role.id) &&
+      (target === 'tous' || (target === 'bots' ? m.user.bot : !m.user.bot)),
+  );
+
+  if (todo.size === 0) {
+    return interaction.editReply(`Tout le monde dans la cible (${TARGET_LABEL[target]}) a déjà ${role}.`);
+  }
+
+  await interaction.editReply(`⏳ Ajout de ${role} à ${todo.size} membre(s) (${TARGET_LABEL[target]})…`);
+  let ok = 0;
+  let fail = 0;
+  let last = Date.now();
+  const list = [...todo.values()];
+  // Par petits paquets en parallèle : rapide sans se faire bloquer par Discord
+  for (let i = 0; i < list.length; i += 5) {
+    const results = await Promise.all(
+      list.slice(i, i + 5).map((m) =>
+        m.roles.add(role, `/roleall par ${interaction.user.tag}`).then(() => true, () => false),
+      ),
+    );
+    for (const r of results) r ? ok++ : fail++;
+    if (Date.now() - last > 3000) {
+      last = Date.now();
+      await interaction.editReply(`⏳ ${ok + fail}/${list.length} — ${role}…`).catch(() => {});
+    }
+  }
+  await interaction.editReply(
+    `✅ ${role} ajouté à **${ok}** membre(s) (${TARGET_LABEL[target]})${fail ? ` · ❌ ${fail} échec(s)` : ''}.`,
+  );
+}
+
+async function handleLock(interaction, lock) {
+  const channel = interaction.options.getChannel('salon') ?? interaction.channel;
+  const everyone = interaction.guild.roles.everyone;
+  const reason = `/${lock ? 'lock' : 'unlock'} par ${interaction.user.tag}`;
+  const perms = lock
+    ? { SendMessages: false, SendMessagesInThreads: false, CreatePublicThreads: false, AddReactions: false }
+    : { SendMessages: null, SendMessagesInThreads: null, CreatePublicThreads: null, AddReactions: null };
+
+  try {
+    // Le bot garde le droit d'écrire pour pouvoir annoncer / déverrouiller
+    if (lock) await channel.permissionOverwrites.edit(interaction.guild.members.me, { SendMessages: true }, { reason });
+    await channel.permissionOverwrites.edit(everyone, perms, { reason });
+  } catch {
+    return interaction.reply({ content: `Je n'ai pas la permission de modifier ${channel}.`, ephemeral: true });
+  }
+  await interaction.reply(lock ? `🔒 ${channel} est verrouillé.` : `🔓 ${channel} est déverrouillé.`);
+}
+
+async function handleKick(interaction) {
+  const user = interaction.options.getUser('membre', true);
+  const reason = interaction.options.getString('raison') ?? undefined;
+  const member = await interaction.guild.members.fetch(user.id).catch(() => null);
+  if (!member) return interaction.reply({ content: 'Ce membre n\'est pas sur le serveur.', ephemeral: true });
+  if (!member.kickable) return interaction.reply({ content: 'Je ne peux pas expulser ce membre.', ephemeral: true });
+  if (
+    interaction.user.id !== interaction.guild.ownerId &&
+    member.roles.highest.position >= interaction.member.roles.highest.position
+  ) {
+    return interaction.reply({ content: 'Tu ne peux pas expulser quelqu\'un de rang égal ou supérieur.', ephemeral: true });
+  }
+  await interaction.deferReply();
+  const dmSent = await sendRejoinLink(interaction.guild, user, reason);
+  kickedWithLink.add(`${interaction.guildId}:${user.id}`);
+  await member.kick(`${reason ?? 'Sans raison'} — par ${interaction.user.tag}`);
+  await interaction.editReply(
+    `👢 ${user.tag} a été expulsé.${dmSent ? ' Lien de retour envoyé en MP.' : ' (MP impossible : ses messages privés sont fermés.)'}`,
+  );
+}
 
 async function handleProtection(interaction) {
   const key = interaction.commandName;
@@ -53,6 +195,7 @@ async function handleProtection(interaction) {
   const action = interaction.options.getString('action', true);
 
   if (action !== 'etat') store.set(interaction.guildId, key, action === 'on');
+  if (key === 'antiraid' && action === 'off') antiraid.reset(interaction.guild);
   const on = store.get(interaction.guildId)[key];
 
   let text = `**${label}** : ${fmt(on)}\n-# ${desc}`;
@@ -131,6 +274,15 @@ async function handle(interaction) {
   if (PROTECTIONS[interaction.commandName]) return handleProtection(interaction);
   if (interaction.commandName === 'securite') return handleSecurite(interaction);
   if (interaction.commandName === 'stats') return handleStats(interaction);
+  if (interaction.commandName === 'roleall') return handleRoleAll(interaction);
+  if (interaction.commandName === 'lock') return handleLock(interaction, true);
+  if (interaction.commandName === 'unlock') return handleLock(interaction, false);
+  if (interaction.commandName === 'kick') return handleKick(interaction);
+  if (interaction.commandName === 'giveaway') return giveaway.handleCommand(interaction);
 }
 
-module.exports = { definitions: definitions.map((d) => d.toJSON()), handle };
+module.exports = {
+  definitions: definitions.map((d) => (typeof d.toJSON === 'function' ? d.toJSON() : d)),
+  handle,
+  kickedWithLink,
+};

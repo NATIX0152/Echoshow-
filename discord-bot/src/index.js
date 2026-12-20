@@ -1,9 +1,12 @@
 require('dotenv').config();
-const { Client, GatewayIntentBits, Events, Partials } = require('discord.js');
+const { Client, GatewayIntentBits, Events, Partials, AuditLogEvent } = require('discord.js');
 const commands = require('./commands');
 const antiraid = require('./modules/antiraid');
 const antinuke = require('./modules/antinuke');
 const antilink = require('./modules/antilink');
+const perms = require('./perms');
+const giveaway = require('./giveaway');
+const { sendRejoinLink } = require('./invite');
 
 if (!process.env.DISCORD_TOKEN) {
   console.error('DISCORD_TOKEN manquant : copie .env.example en .env et remplis-le.');
@@ -13,10 +16,10 @@ if (!process.env.DISCORD_TOKEN) {
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMembers,      // privilégié : anti-raid + /stats
-    GatewayIntentBits.GuildModeration,   // journal d'audit : anti-nuke
+    GatewayIntentBits.GuildMembers,      // privilégié : anti-raid, /stats, /roleall
+    GatewayIntentBits.GuildModeration,   // journal d'audit : anti-nuke, kicks
     GatewayIntentBits.GuildMessages,
-    GatewayIntentBits.MessageContent,    // privilégié : anti-link
+    GatewayIntentBits.MessageContent,    // privilégié : anti-link, -perm
     GatewayIntentBits.GuildVoiceStates,  // /stats (membres en vocal)
   ],
   partials: [Partials.GuildMember],
@@ -31,27 +34,50 @@ async function registerCommands(guild) {
 
 client.once(Events.ClientReady, async (c) => {
   console.log(`Connecté en tant que ${c.user.tag} sur ${c.guilds.cache.size} serveur(s)`);
-  for (const guild of c.guilds.cache.values()) await registerCommands(guild);
+  giveaway.restore(c);
+  await Promise.all(c.guilds.cache.map(registerCommands));
 });
 
 client.on(Events.GuildCreate, registerCommands);
-client.on(Events.GuildMemberAdd, antiraid.onMemberJoin);
-client.on(Events.GuildAuditLogEntryCreate, antinuke.onAuditLogEntry);
-client.on(Events.MessageCreate, antilink.onMessage);
+client.on(Events.GuildMemberAdd, (m) => antiraid.onMemberJoin(m).catch(console.error));
+
+client.on(Events.GuildAuditLogEntryCreate, async (entry, guild) => {
+  antinuke.onAuditLogEntry(entry, guild).catch(console.error);
+
+  // Expulsion faite à la main par un modo : on envoie le lien de retour.
+  // (Les expulsions du bot lui-même — anti-raid/anti-nuke — n'en reçoivent pas,
+  // sinon les raiders reviendraient aussitôt.)
+  if (entry.action === AuditLogEvent.MemberKick && entry.executorId !== client.user.id) {
+    const key = `${guild.id}:${entry.targetId}`;
+    if (commands.kickedWithLink.delete(key)) return; // déjà envoyé par /kick
+    const user = await client.users.fetch(entry.targetId).catch(() => null);
+    if (user && !user.bot) sendRejoinLink(guild, user, entry.reason).catch(() => {});
+  }
+});
+
+client.on(Events.MessageCreate, (msg) => {
+  antilink.onMessage(msg).catch(console.error);
+  perms.onMessage(msg).catch(console.error);
+});
 client.on(Events.MessageUpdate, (_old, msg) => {
-  if (!msg.partial) antilink.onMessage(msg);
+  if (!msg.partial) antilink.onMessage(msg).catch(console.error);
 });
 
 client.on(Events.InteractionCreate, async (interaction) => {
-  if (!interaction.isChatInputCommand()) return;
   try {
-    await commands.handle(interaction);
+    if (interaction.isButton() && interaction.customId === giveaway.BUTTON_ID) {
+      return await giveaway.handleButton(interaction);
+    }
+    if (interaction.isChatInputCommand()) await commands.handle(interaction);
   } catch (err) {
     console.error(err);
+    if (!interaction.isRepliable()) return;
     const reply = { content: 'Une erreur est survenue.', ephemeral: true };
     if (interaction.deferred || interaction.replied) await interaction.followUp(reply).catch(() => {});
     else await interaction.reply(reply).catch(() => {});
   }
 });
+
+process.on('unhandledRejection', (err) => console.error('Erreur non gérée :', err));
 
 client.login(process.env.DISCORD_TOKEN);

@@ -1,22 +1,40 @@
-# Bot Discord — Sécurité & Stats
+# Bot Discord — Sécurité, modération & giveaways
 
 ## Commandes
+
+### Protections (administrateurs)
 | Commande | Rôle |
 |---|---|
-| `/antiraid action:activer\|désactiver\|état` | 5 arrivées en 10 s → mode raid 5 min (nouveaux arrivants expulsés) |
-| `/antinuke action:…` | 3 actions destructrices en 10 s (salons, rôles, bans, kicks, webhooks) → rôles retirés (bot : expulsé). Le propriétaire est exempté. |
-| `/antilink action:…` | Supprime les liens des membres sans « Gérer les messages » |
+| `/antiraid action:activer\|désactiver\|état` | 4 arrivées en 10 s → **mode raid** : toute la vague est expulsée d'un coup, chaque nouvel arrivant est expulsé, le niveau de vérification passe au maximum puis revient à la normale après 5 min sans nouvelle vague. Désactiver lève le mode raid tout de suite. |
+| `/antinuke action:…` | 3 actions destructrices en 15 s (salons, rôles, bans, kicks, webhooks, renommage du serveur) **ou** ajout d'une permission dangereuse à un rôle → le responsable perd ses rôles (un bot est banni) **et toutes ses actions sont annulées** : salons et rôles recréés, bans levés, salons/rôles/webhooks créés supprimés. Pendant 10 min, chaque nouvelle action de sa part est annulée à la volée. Le propriétaire est exempté. |
+| `/antilink action:…` | Supprime instantanément les liens (même déguisés : `discord . gg`, `google.com`, messages modifiés…) des membres sans « Gérer les messages ». 3 liens en 1 min → exclusion 10 min. |
 | `/securite` | État de toutes les protections |
-| `/stats` | Membres, en ligne, hors ligne, en vocal, boosts |
 
-Les commandes de protection sont réservées aux administrateurs. Tout est désactivé par défaut. L'état est sauvegardé dans `data/config.json`.
+### Modération
+| Commande | Rôle |
+|---|---|
+| `/kick membre [raison]` | Expulse et envoie **avant** un lien d'invitation en MP |
+| `/lock [salon]` / `/unlock [salon]` | Verrouille / déverrouille un salon pour @everyone |
+| `/roleall role [cible]` | Donne un rôle à tout le monde, aux humains seulement ou aux bots seulement |
+| `-perm` (dans le chat) | Liste tous les rôles du plus haut au plus bas avec leurs permissions et leur nombre de membres |
+
+Quand un modo expulse quelqu'un sans passer par `/kick`, le bot tente aussi de lui envoyer le lien en MP (ça ne marche que si la personne partage encore un serveur avec le bot ; utilise `/kick` pour que ça marche à chaque fois). Les expulsions anti-raid/anti-nuke n'envoient pas de lien.
+
+### Infos & giveaways
+| Commande | Rôle |
+|---|---|
+| `/stats` | Membres (humains/bots), en ligne, hors ligne, en vocal, boosts et niveau |
+| `/giveaway lancer prix duree [gagnants] [salon] [role_requis] [bonus1 chances1] [bonus2 chances2] [bonus3 chances3]` | Lance un giveaway avec bouton « Participer ». `chances` = multiplicateur : VIP avec `chances1:10` a 10× plus de chances qu'un membre normal. Si quelqu'un a plusieurs rôles bonus, c'est le meilleur qui compte. Durée : `30m`, `2h`, `1j`, `1h30m`… |
+| `/giveaway terminer message_id` · `/giveaway reroll message_id` · `/giveaway liste` | Gestion |
+
+Les giveaways et l'état des protections sont sauvegardés dans `data/` et reprennent après un redémarrage.
 
 ## Installation
 1. Sur https://discord.com/developers/applications → ton appli → **Bot** :
    active **Server Members Intent** et **Message Content Intent**.
-2. Invite le bot avec les scopes `bot` + `applications.commands` et les permissions
-   *Expulser*, *Gérer les rôles*, *Gérer les messages*, *Voir les logs du serveur*.
-   Place son rôle **au-dessus** des rôles à surveiller.
+2. Invite le bot avec les scopes `bot` + `applications.commands` et la permission **Administrateur**
+   (le plus simple : l'anti-nuke doit pouvoir recréer salons/rôles, lever des bans, etc.).
+   Place son rôle **tout en haut** de la liste : il ne peut agir que sur les rôles en dessous du sien.
 3. ```bash
    cd discord-bot
    npm install
