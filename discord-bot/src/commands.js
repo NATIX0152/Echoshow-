@@ -133,6 +133,24 @@ const definitions = [
       o.setName('salon').setDescription('Salon (défaut : celui-ci)')
         .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildVoice),
     ),
+  new SlashCommandBuilder()
+    .setName('clear')
+    .setDescription('Supprimer des messages dans ce salon')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)
+    .setDMPermission(false)
+    .addIntegerOption((o) =>
+      o.setName('nombre').setDescription('Combien de messages (1 à 1000)').setRequired(true).setMinValue(1).setMaxValue(1000),
+    )
+    .addUserOption((o) => o.setName('membre').setDescription('Seulement les messages de ce membre'))
+    .addStringOption((o) =>
+      o.setName('type').setDescription('Seulement un type de messages')
+        .addChoices(
+          { name: 'bots', value: 'bots' },
+          { name: 'humains', value: 'humains' },
+          { name: 'liens', value: 'liens' },
+          { name: 'fichiers / images', value: 'fichiers' },
+        ),
+    ),
   giveaway.definition,
   new SlashCommandBuilder()
     .setName('logs')
@@ -281,6 +299,58 @@ async function handleSay(interaction) {
     title: '/say',
     description: `${interaction.user} dans ${channel} ([voir](${sent.url}))\n\`\`\`${content.slice(0, 1000).replace(/`/g, "'")}\`\`\``,
   });
+}
+
+const FOURTEEN_DAYS = 14 * 24 * 3600_000 - 60_000;
+
+async function handleClear(interaction) {
+  const channel = interaction.channel;
+  const wanted = interaction.options.getInteger('nombre', true);
+  const user = interaction.options.getUser('membre');
+  const type = interaction.options.getString('type');
+
+  if (!channel.permissionsFor(interaction.guild.members.me)?.has(PermissionFlagsBits.ManageMessages)) {
+    return interaction.reply({ content: 'Il me manque la permission « Gérer les messages » ici.', ephemeral: true });
+  }
+  await interaction.deferReply({ ephemeral: true });
+
+  const matches = (m) =>
+    !m.pinned &&
+    (!user || m.author.id === user.id) &&
+    (type !== 'bots' || m.author.bot) &&
+    (type !== 'humains' || !m.author.bot) &&
+    (type !== 'liens' || antilink.hasLink(m)) &&
+    (type !== 'fichiers' || m.attachments.size > 0);
+
+  // Discord ne supprime en masse que les messages de moins de 14 jours
+  let deleted = 0;
+  let scanned = 0;
+  let before;
+  let tooOld = false;
+  while (deleted < wanted && scanned < 5000 && !tooOld) {
+    const batch = await channel.messages.fetch({ limit: 100, before }).catch(() => null);
+    if (!batch?.size) break;
+    scanned += batch.size;
+    before = batch.last().id;
+    const recent = batch.filter((m) => Date.now() - m.createdTimestamp < FOURTEEN_DAYS);
+    if (recent.size < batch.size) tooOld = true;
+    const toDelete = [...recent.filter(matches).values()].slice(0, wanted - deleted);
+    if (toDelete.length) {
+      const done = await channel.bulkDelete(toDelete, true).catch(() => null);
+      deleted += done?.size ?? 0;
+    }
+  }
+
+  const filters = [user && `de ${user}`, type && `type : ${type}`].filter(Boolean).join(', ');
+  let text = `🧹 **${deleted}** message(s) supprimé(s)${filters ? ` (${filters})` : ''}.`;
+  if (deleted < wanted && tooOld) text += '\n-# Les messages de plus de 14 jours ne peuvent pas être supprimés en masse (limite de Discord).';
+  await interaction.editReply(text);
+  if (deleted) {
+    log(interaction.guild, {
+      title: '/clear',
+      description: `${interaction.user} a supprimé ${deleted} message(s) dans ${channel}${filters ? ` (${filters})` : ''}.`,
+    });
+  }
 }
 
 async function handleLogs(interaction) {
@@ -555,6 +625,7 @@ async function handle(interaction) {
   if (interaction.commandName === 'logs') return handleLogs(interaction);
   if (interaction.commandName === 'ban') return handleBan(interaction);
   if (interaction.commandName === 'say') return handleSay(interaction);
+  if (interaction.commandName === 'clear') return handleClear(interaction);
   if (interaction.commandName === 'unban') return handleUnban(interaction);
   if (interaction.commandName === 'whitelist') return handleWhitelist(interaction);
 }
