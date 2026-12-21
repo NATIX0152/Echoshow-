@@ -29,6 +29,7 @@
 | `/rank membre role [raison]` | Donne un rôle à un membre. Impossible de donner un rôle égal ou plus haut que le sien, ou qui a des permissions qu'on n'a pas |
 | `/derank membre [role] [raison]` | Retire un rôle (ou, sans rôle, tous ceux qu'on a le droit de retirer). Même règle de hiérarchie |
 | `/invite [membre]` | Fiche complète d'un membre : compte créé, arrivée, invité par qui, nombre d'invitations (valides, parties, comptes récents), liens actifs, boost, rôles, dernières personnes invitées |
+| `/classementmessage` | Image du top 10 des membres qui ont envoyé le plus de messages cette semaine (du lundi au lundi, heure de Paris) : photos de profil du top 3 dans les grands cercles, 4e à 10e en lignes. Remise à zéro chaque lundi à minuit |
 | `/statut creer [texte] [categorie]` · `/statut texte en_ligne [hors_ligne]` · `/statut salon` · `/statut desactiver` · `/statut etat` | Salon vocal de statut : le bot s'y connecte quand il est en ligne (nom « 🟢 texte »), et à l'arrêt il le quitte et le renomme « 🔴 texte ». Discord limite les renommages à 2 par 10 minutes |
 | `/say message [salon]` | Fait parler le bot (`\n` pour un retour à la ligne). Réservé à « Gérer les messages ». Ne ping @everyone/les rôles que si la personne en a le droit, respecte l'anti-link, et l'auteur est noté dans les logs. |
 | `/clear nombre [membre] [type]` | Supprime jusqu'à 1000 messages dans le salon, éventuellement seulement ceux d'un membre ou d'un type (bots, humains, liens, fichiers). Les messages épinglés sont gardés. Limite Discord : messages de moins de 14 jours. |

@@ -19,6 +19,7 @@ const reactionroles = require('./reactionroles');
 const tickets = require('./tickets');
 const invites = require('./invites');
 const statusvoice = require('./statusvoice');
+const weeklyboard = require('./weeklyboard');
 const levels = require('./levels');
 const giveaway = require('./giveaway');
 const { sendRejoinLink, kickedWithLink } = require('./invite');
@@ -156,6 +157,7 @@ client.on(Events.MessageCreate, (msg) => {
   antiinsult.onMessage(msg).catch(console.error);
   perms.onMessage(msg).catch(console.error);
   activity.onMessage(msg);
+  weeklyboard.onMessage(msg);
   levels.onMessage(msg);
 });
 client.on(Events.MessageUpdate, (old, msg) => {
@@ -208,6 +210,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
     activity.flush();
     levels.flush();
     invites._flush();
+    weeklyboard.flush();
     // Salon de statut en 🔴 avant de partir (5 s max)
     if (client.isReady()) {
       console.log('🔴 Arrêt du bot…');

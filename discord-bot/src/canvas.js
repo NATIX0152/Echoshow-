@@ -16,6 +16,9 @@ const BUNDLED = typeof __BUNDLED__ !== 'undefined' && __BUNDLED__;
 const FONTS = path.join(__dirname, '..', 'assets', 'fonts');
 const boldFont = BUNDLED ? require('../assets/fonts/Poppins-Bold.ttf') : path.join(FONTS, 'Poppins-Bold.ttf');
 const mediumFont = BUNDLED ? require('../assets/fonts/Poppins-Medium.ttf') : path.join(FONTS, 'Poppins-Medium.ttf');
+const loraFont = BUNDLED ? require('../assets/fonts/Lora.ttf') : path.join(FONTS, 'Lora.ttf');
+const cinzelFont = BUNDLED ? require('../assets/fonts/Cinzel.ttf') : path.join(FONTS, 'Cinzel.ttf');
+const loraItalicFont = BUNDLED ? require('../assets/fonts/Lora-Italic.ttf') : path.join(FONTS, 'Lora-Italic.ttf');
 
 let canvas = null;
 let installing = null;
@@ -25,7 +28,7 @@ function tryLoad() {
     try {
       const mod = createRequire(base)('@napi-rs/canvas');
       // Polices intégrées (Buffer en version fichier unique, chemin sinon)
-      for (const [font, name] of [[boldFont, 'PoppinsBold'], [mediumFont, 'PoppinsMedium']]) {
+      for (const [font, name] of [[boldFont, 'PoppinsBold'], [mediumFont, 'PoppinsMedium'], [loraFont, 'Lora'], [loraItalicFont, 'LoraItalic'], [cinzelFont, 'Cinzel']]) {
         if (Buffer.isBuffer(font) || font instanceof Uint8Array) mod.GlobalFonts.register(Buffer.from(font), name);
         else mod.GlobalFonts.registerFromPath(font, name);
       }

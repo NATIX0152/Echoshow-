@@ -39,7 +39,7 @@ esbuild
     legalComments: 'none',
     banner: { js: banner },
     define: { __BUNDLED__: 'true' },
-    loader: { '.ttf': 'binary' },
+    loader: { '.ttf': 'binary', '.jpg': 'binary' },
     // Modules natifs ou optionnels : chargés à part (ou ignorés s'ils manquent)
     external: ['@napi-rs/canvas', 'zlib-sync', 'bufferutil', 'utf-8-validate', 'erlpack', '@discordjs/opus', 'ffmpeg-static'],
     logLevel: 'warning',
